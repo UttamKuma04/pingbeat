@@ -97,13 +97,16 @@ cat > "$tmp/perms.json" <<JSON
       ]
     },
     {
-      "Sid": "TriggerDeployOnTheHost",
+      "Sid": "UseTheShellDocument",
       "Effect": "Allow",
       "Action": ["ssm:SendCommand"],
-      "Resource": [
-        "arn:aws:ssm:${REGION}::document/AWS-RunShellScript",
-        "arn:aws:ec2:${REGION}:${ACCOUNT}:instance/*"
-      ],
+      "Resource": "arn:aws:ssm:${REGION}::document/AWS-RunShellScript"
+    },
+    {
+      "Sid": "TargetOnlyPingbeatInstances",
+      "Effect": "Allow",
+      "Action": ["ssm:SendCommand"],
+      "Resource": "arn:aws:ec2:${REGION}:${ACCOUNT}:instance/*",
       "Condition": {
         "StringEquals": { "aws:ResourceTag/Project": "pingbeat" }
       }
