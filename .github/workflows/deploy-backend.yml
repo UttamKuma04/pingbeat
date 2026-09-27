@@ -1,0 +1,121 @@
+name: Deploy backend to AWS
+
+# Deploys the backend to the AWS application host on every push to main that
+# touches code the host actually runs. Authentication is via GitHub OIDC: the
+# workflow assumes an IAM role at run time, so there is no AWS access key
+# stored in this repository's secrets.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'docker-compose.prod.yml'
+      - 'infra/aws/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+    inputs:
+      skip_verify:
+        description: 'Deploy without failing the run on verification errors'
+        type: boolean
+        default: false
+
+concurrency:
+  # One deploy at a time. Queued runs wait rather than racing each other onto
+  # the same host, and an in-flight deploy is never cancelled half-applied.
+  group: deploy-backend
+  cancel-in-progress: false
+
+permissions:
+  id-token: write      # required to request the OIDC token
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  PROJECT: pingbeat
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: gha-deploy-${{ github.run_id }}
+
+      - name: Show which account we landed in
+        run: aws sts get-caller-identity
+
+      - name: Resolve stack outputs
+        id: stacks
+        run: |
+          set -euo pipefail
+          artifacts=$(aws cloudformation describe-stacks --stack-name ${PROJECT}-data \
+            --query "Stacks[0].Outputs[?OutputKey=='ArtifactsBucketName'].OutputValue" --output text)
+          instance=$(aws cloudformation describe-stacks --stack-name ${PROJECT}-compute \
+            --query "Stacks[0].Outputs[?OutputKey=='InstanceId'].OutputValue" --output text)
+          app_ip=$(aws cloudformation describe-stacks --stack-name ${PROJECT}-compute \
+            --query "Stacks[0].Outputs[?OutputKey=='PublicIp'].OutputValue" --output text)
+          echo "artifacts=$artifacts" >> "$GITHUB_OUTPUT"
+          echo "instance=$instance"   >> "$GITHUB_OUTPUT"
+          echo "app_ip=$app_ip"       >> "$GITHUB_OUTPUT"
+
+      - name: Bundle and upload source
+        run: |
+          set -euo pipefail
+          tar czf /tmp/pingbeat-src.tar.gz \
+            --exclude='.git' --exclude='node_modules' --exclude='__pycache__' \
+            --exclude='*.pyc' --exclude='frontend/dist' \
+            backend docker-compose.prod.yml infra
+          aws s3 cp /tmp/pingbeat-src.tar.gz \
+            "s3://${{ steps.stacks.outputs.artifacts }}/source/pingbeat-src.tar.gz"
+          aws s3 cp infra/aws/user-data.sh \
+            "s3://${{ steps.stacks.outputs.artifacts }}/bootstrap/user-data.sh"
+
+      - name: Deploy over SSM
+        run: |
+          set -euo pipefail
+          cmd=$(aws ssm send-command \
+            --instance-ids "${{ steps.stacks.outputs.instance }}" \
+            --document-name AWS-RunShellScript \
+            --comment "gha deploy ${GITHUB_SHA::7}" \
+            --parameters 'commands=["/opt/pingbeat/bin/deploy-local.sh"]' \
+            --timeout-seconds 900 \
+            --query 'Command.CommandId' --output text)
+          echo "command: $cmd"
+
+          # Poll to a terminal state. Anything other than Success dumps the
+          # remote output and fails the job, so a broken deploy is visible here
+          # rather than only in CloudWatch.
+          while true; do
+            status=$(aws ssm list-command-invocations --command-id "$cmd" --details \
+              --query 'CommandInvocations[0].Status' --output text)
+            case "$status" in
+              Success) echo "deploy succeeded"; break ;;
+              Failed|Cancelled|TimedOut)
+                echo "::error::deploy $status"
+                aws ssm list-command-invocations --command-id "$cmd" --details \
+                  --query 'CommandInvocations[0].CommandPlugins[0].Output' --output text
+                exit 1 ;;
+              *) sleep 15 ;;
+            esac
+          done
+
+      - name: Verify
+        if: ${{ !inputs.skip_verify }}
+        run: |
+          set -euo pipefail
+          # Verify over the Elastic IP rather than api.pingbeat.in: it is the
+          # deployment being tested, not DNS, and this stays correct even if a
+          # resolver in front of the runner is stale.
+          bash infra/aws/scripts/verify.sh "http://${{ steps.stacks.outputs.app_ip }}"
+
+      - name: Cap log retention
+        if: always()
+        continue-on-error: true
+        run: bash infra/aws/scripts/set-log-retention.sh 14
