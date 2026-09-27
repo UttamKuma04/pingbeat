@@ -43,6 +43,17 @@ export default function ComparePage() {
   if (!comp) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        {/*
+          "/compare/pingbeat-vs-<anything>" matches the route, so this branch is
+          an unbounded set of URLs a crawler can wander into. Without a noindex
+          it inherited the site-wide "index, follow" default and the landing
+          page's title, which reads to Google as thin duplicate content.
+        */}
+        <SeoHead
+          title="Comparison Not Found — PingBEAT"
+          description="We don't have a PingBEAT comparison for this tool yet. Browse all available uptime monitoring comparisons."
+          robots="noindex, follow"
+        />
         <div className="glass-card max-w-md w-full p-8 text-center">
           <BrandLogo to="/" className="justify-center mb-6" />
           <h1 className="text-xl font-bold text-slate-900 mb-2">Comparison not found</h1>
