@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ViewBillingAndCredits",
+      "Effect": "Allow",
+      "Action": [
+        "aws-portal:ViewBilling",
+        "aws-portal:ViewAccount",
+        "aws-portal:ViewUsage",
+        "billing:GetBillingData",
+        "billing:GetBillingDetails",
+        "billing:GetBillingNotifications",
+        "billing:GetBillingPreferences",
+        "billing:GetCredits",
+        "billing:ListBillingViews",
+        "invoicing:GetInvoicePDF",
+        "invoicing:ListInvoiceSummaries",
+        "payments:ListPaymentPreferences",
+        "freetier:GetFreeTierUsage",
+        "freetier:GetAccountPlanState"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CostExplorerRead",
+      "Effect": "Allow",
+      "Action": [
+        "ce:Get*",
+        "ce:Describe*",
+        "ce:List*",
+        "cost-optimization-hub:Get*",
+        "cost-optimization-hub:List*",
+        "budgets:ViewBudget",
+        "budgets:DescribeBudget*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

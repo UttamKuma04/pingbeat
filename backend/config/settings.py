@@ -259,6 +259,18 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# collectstatic target. Required by the AWS deployment: the web container runs
+# collectstatic into this directory, which is a shared volume that Caddy serves
+# directly at /static/, so Django never handles a static request in production.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Caddy terminates TLS and forwards over plain HTTP inside the Docker network.
+# Without this, request.is_secure() is False behind the proxy, which makes
+# Django build http:// absolute URLs (sitemap, admin redirects) and refuse to
+# set cookies marked secure.
+if os.environ.get('TRUST_PROXY_SSL_HEADER', 'False' if DEBUG else 'True').lower() in ('true', '1', 'yes'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 EMAIL_BACKEND = os.environ.get(

@@ -1,0 +1,56 @@
+{
+	# Certificate registration contact. Caddy provisions and renews the
+	# api.pingbeat.in certificate from Let's Encrypt automatically over
+	# HTTP-01, which is why port 80 stays open in the security group.
+	email support@pingbeat.in
+}
+
+# Shared reverse-proxy behaviour for both site blocks below.
+(app) {
+	encode zstd gzip
+
+	# collectstatic output, shared from the web container via the
+	# static_files volume. Serving it here keeps Django out of the
+	# static path entirely.
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+		header Cache-Control "public, max-age=31536000, immutable"
+	}
+
+	handle {
+		reverse_proxy web:8000 {
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-For {remote_host}
+			header_up Host {host}
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Canonical HTTPS host. Caddy retries certificate issuance in the background,
+# so this block does not prevent the :80 block below from serving while DNS
+# for api.pingbeat.in still points at Render (pre-cutover).
+api.pingbeat.in {
+	import app
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Plain HTTP on the Elastic IP. This is what makes pre-cutover verification
+# possible: the stack can be tested end to end by IP before any DNS changes.
+# It stays enabled afterwards because Let's Encrypt needs :80 for HTTP-01
+# renewals; Caddy answers ACME challenges here and proxies everything else.
+:80 {
+	import app
+}
