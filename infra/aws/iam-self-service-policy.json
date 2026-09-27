@@ -1,0 +1,49 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ViewOwnUser",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetUser",
+        "iam:GetAccountPasswordPolicy",
+        "iam:ListMFADevices",
+        "iam:ListAccessKeys"
+      ],
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:user/${aws:username}"
+    },
+    {
+      "Sid": "ChangeOwnPassword",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ChangePassword"
+      ],
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:user/${aws:username}"
+    },
+    {
+      "Sid": "ManageOwnVirtualMfa",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateVirtualMFADevice",
+        "iam:DeleteVirtualMFADevice"
+      ],
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:mfa/${aws:username}"
+    },
+    {
+      "Sid": "EnableOwnMfa",
+      "Effect": "Allow",
+      "Action": [
+        "iam:EnableMFADevice",
+        "iam:DeactivateMFADevice",
+        "iam:ResyncMFADevice"
+      ],
+      "Resource": "arn:aws:iam::__ACCOUNT_ID__:user/${aws:username}"
+    },
+    {
+      "Sid": "ListVirtualMfaDevicesForSetup",
+      "Effect": "Allow",
+      "Action": "iam:ListVirtualMFADevices",
+      "Resource": "*"
+    }
+  ]
+}

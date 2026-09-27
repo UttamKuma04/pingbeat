@@ -1,0 +1,212 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  PingBEAT observability: an SNS alert topic, CloudWatch alarms covering the
+  application host and RDS, a Route 53 health check against /healthz, and log
+  retention on the container log groups.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: pingbeat
+  AlertEmail:
+    Type: String
+    Description: Address subscribed to the alert topic
+  InstanceId:
+    Type: String
+  AppPublicIp:
+    Type: String
+    Description: Elastic IP of the application host, probed by the health check
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${ProjectName}-alerts"
+      DisplayName: PingBEAT Alerts
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # The /pingbeat/containers and /pingbeat/bootstrap log groups are deliberately
+  # NOT declared here. They are created at container start by the Docker awslogs
+  # driver (awslogs-create-group) and by the CloudWatch agent, so CloudFormation
+  # cannot own them - a stack create fails the resource-existence check against
+  # groups that already exist. Retention is capped separately by
+  # scripts/set-log-retention.sh, which is idempotent and safe to re-run.
+
+  # --- Application host ----------------------------------------------------
+
+  InstanceStatusAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-instance-status-failed"
+      AlarmDescription: EC2 or hypervisor status check failing - host is unreachable
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref InstanceId
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  InstanceCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-instance-cpu-high"
+      AlarmDescription: Sustained high CPU on the application host
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref InstanceId
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 85
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  InstanceMemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-instance-memory-high"
+      AlarmDescription: >
+        Memory pressure on the 2 GB host. Worth alerting on separately from CPU
+        because the failure mode here is the OOM killer taking out the Celery
+        worker, which is silent from the outside.
+      Namespace: PingBEAT
+      MetricName: mem_used_percent
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref InstanceId
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 90
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  InstanceDiskAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-instance-disk-high"
+      AlarmDescription: Root volume filling - docker images and logs are the usual cause
+      Namespace: PingBEAT
+      MetricName: disk_used_percent
+      Dimensions:
+        - Name: InstanceId
+          Value: !Ref InstanceId
+        - Name: path
+          Value: /
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 85
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # --- RDS -----------------------------------------------------------------
+
+  DbCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-rds-cpu-high"
+      AlarmDescription: Sustained high CPU on RDS
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Sub "${ProjectName}-postgres"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 85
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  DbStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-rds-storage-low"
+      AlarmDescription: Less than 4 GB free on the 20 GB volume
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Sub "${ProjectName}-postgres"
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 4294967296
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  DbConnectionsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-rds-connections-high"
+      AlarmDescription: >
+        Approaching the db.t4g.micro connection ceiling (~85). Django holds
+        persistent connections (CONN_MAX_AGE=600) across gunicorn workers and
+        Celery threads, so this is the metric that catches a connection leak.
+      Namespace: AWS/RDS
+      MetricName: DatabaseConnections
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Sub "${ProjectName}-postgres"
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 60
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # --- External health check ----------------------------------------------
+
+  # Probes the Elastic IP rather than the hostname so it works both before and
+  # after the DNS cutover, and keeps reporting if a DNS change goes wrong.
+  ApiHealthCheck:
+    Type: AWS::Route53::HealthCheck
+    Properties:
+      HealthCheckConfig:
+        Type: HTTP
+        IPAddress: !Ref AppPublicIp
+        Port: 80
+        ResourcePath: /healthz
+        RequestInterval: 30
+        FailureThreshold: 3
+        MeasureLatency: true
+      HealthCheckTags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-api-healthz"
+
+  # The alarm on this health check lives in 06-healthcheck-alarm.yaml, which is
+  # deployed to us-east-1: Route 53 publishes HealthCheckStatus metrics only to
+  # that region, so an alarm in ap-south-1 would never find the metric.
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+    Export:
+      Name: !Sub "${ProjectName}-AlertTopicArn"
+  HealthCheckId:
+    Value: !Ref ApiHealthCheck

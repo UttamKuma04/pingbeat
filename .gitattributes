@@ -1,0 +1,21 @@
+# Force LF on everything that is executed on Linux.
+#
+# deploy.sh tars the working tree and runs it on the Amazon Linux host. On a
+# Windows checkout, Git's autocrlf would otherwise hand those files back with
+# CRLF endings, and every script would die on the box with
+# "bad interpreter: /usr/bin/env bash^M" - a failure that only appears after
+# deploying, never locally.
+*.sh            text eol=lf
+*.yaml          text eol=lf
+*.yml           text eol=lf
+*.json          text eol=lf
+Caddyfile       text eol=lf
+Dockerfile      text eol=lf
+*.py            text eol=lf
+requirements.txt text eol=lf
+
+# Leave binaries alone.
+*.png binary
+*.jpg binary
+*.svg text
+*.ico binary

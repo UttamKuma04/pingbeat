@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Alarm on the Route 53 /healthz health check. Deployed to us-east-1 because
+  Route 53 publishes HealthCheckStatus only there; the health check itself and
+  every other alarm live in the ap-south-1 monitoring stack. Carries its own
+  SNS topic for the same reason - an alarm cannot target a topic in another
+  region.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: pingbeat
+  AlertEmail:
+    Type: String
+  HealthCheckId:
+    Type: String
+
+Resources:
+  AlertTopicUsEast1:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "${ProjectName}-alerts-use1"
+      DisplayName: PingBEAT Alerts (health check)
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopicUsEast1
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  ApiHealthAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-api-unhealthy"
+      AlarmDescription: >
+        /healthz is failing from outside AWS. The endpoint returns 503 when
+        Postgres or Redis is unreachable, so this catches dependency failures
+        as well as the web process being down.
+      Namespace: AWS/Route53
+      MetricName: HealthCheckStatus
+      Dimensions:
+        - Name: HealthCheckId
+          Value: !Ref HealthCheckId
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopicUsEast1]
+      OKActions: [!Ref AlertTopicUsEast1]
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopicUsEast1

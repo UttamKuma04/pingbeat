@@ -1,0 +1,173 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  PingBEAT application host. A single t4g.small running the Django web process,
+  the Celery worker, Celery beat, Redis and Caddy under Docker Compose, with an
+  Elastic IP so the public address survives instance replacement.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: pingbeat
+  InstanceType:
+    Type: String
+    Default: t4g.small
+  RootVolumeSize:
+    Type: Number
+    Default: 30
+  # Resolved by the caller rather than declared as an
+  # AWS::SSM::Parameter::Value<> type: CloudFormation drops the leading slash
+  # from the /aws/service/... default and the lookup then fails with
+  # "not a valid namespace". Pass the id explicitly instead - see README.
+  LatestAmiId:
+    Type: AWS::EC2::Image::Id
+    Description: Amazon Linux 2023 arm64 AMI id for this region
+  ArtifactsBucket:
+    Type: String
+    Description: S3 bucket holding the deployable source bundle
+  BackupsBucket:
+    Type: String
+    Description: S3 bucket for database dumps
+
+Resources:
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-ec2-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Session Manager shell access and Run Command, so the host needs no
+        # SSH key and no inbound port 22.
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: read-app-secrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:DescribeSecret
+                Resource:
+                  - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ProjectName}/db-*"
+                  - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ProjectName}/app-*"
+                  # Read by scripts/migrate-db.sh, which runs pg_dump on this
+                  # host. Only needed while Supabase is still the source of
+                  # truth - drop this entry (and the secret) after cutover.
+                  - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${ProjectName}/migration-source-*"
+        - PolicyName: source-and-backups
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Read-only on the source bundle: the host deploys what CI/the
+              # operator uploaded, it cannot rewrite its own artifact.
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub "arn:aws:s3:::${ArtifactsBucket}"
+                  - !Sub "arn:aws:s3:::${ArtifactsBucket}/*"
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub "arn:aws:s3:::${BackupsBucket}"
+                  - !Sub "arn:aws:s3:::${BackupsBucket}/*"
+        - PolicyName: container-logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:DescribeLogStreams
+                  - logs:PutRetentionPolicy
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/pingbeat/*"
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: !Sub "${ProjectName}-ec2-profile"
+      Roles:
+        - !Ref InstanceRole
+
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SubnetId:
+        Fn::ImportValue: !Sub "${ProjectName}-PublicSubnetA"
+      SecurityGroupIds:
+        - Fn::ImportValue: !Sub "${ProjectName}-AppSecurityGroupId"
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: !Ref RootVolumeSize
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      MetadataOptions:
+        # IMDSv2 only.
+        HttpTokens: required
+        HttpEndpoint: enabled
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # Thin shim: the real bootstrap is infra/aws/user-data.sh, fetched
+          # from S3 so it can be updated without replacing the instance.
+          set -eux
+          export AWS_REGION="${AWS::Region}"
+          export ARTIFACTS_BUCKET="${ArtifactsBucket}"
+          aws s3 cp "s3://${ArtifactsBucket}/bootstrap/user-data.sh" /tmp/user-data.sh --region "${AWS::Region}"
+          chmod +x /tmp/user-data.sh
+          AWS_REGION="${AWS::Region}" ARTIFACTS_BUCKET="${ArtifactsBucket}" /tmp/user-data.sh
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-app"
+        - Key: Project
+          Value: !Ref ProjectName
+
+  # Static public address. Kept as its own resource (not the instance's
+  # auto-assigned IP) so the api.pingbeat.in A record stays valid across
+  # instance rebuilds.
+  AppElasticIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-app-eip"
+
+  AppEipAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt AppElasticIp.AllocationId
+      InstanceId: !Ref AppInstance
+
+Outputs:
+  InstanceId:
+    Value: !Ref AppInstance
+    Export:
+      Name: !Sub "${ProjectName}-InstanceId"
+  PublicIp:
+    Value: !Ref AppElasticIp
+    Export:
+      Name: !Sub "${ProjectName}-PublicIp"
+  InstanceRoleArn:
+    Value: !GetAtt InstanceRole.Arn
