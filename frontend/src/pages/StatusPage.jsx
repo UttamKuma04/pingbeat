@@ -47,6 +47,13 @@ function StatusPage() {
   if (error || !data) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        {/* A missing or private status page must not be indexed under the
+            site-wide "index, follow" default it would otherwise inherit. */}
+        <SeoHead
+          title="Status Page Unavailable — PingBEAT"
+          description="This status page is private or does not exist."
+          robots="noindex, follow"
+        />
         <div className="glass-card max-w-md w-full p-8 text-center border-red-200">
           <div className="w-12 h-12 bg-red-50 border border-red-200 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg className="w-6 h-6 text-red-650" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -64,12 +71,28 @@ function StatusPage() {
   const allUp = data.monitors.every((m) => m.is_active === false || m.is_up === true)
   const anyDown = data.monitors.some((m) => m.is_active === true && m.is_up === false)
 
+  const canonical = `https://pingbeat.in/status/${slug}`
+  const statusSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: `${data.title} — Live Service Status`,
+    description: `Real-time service availability, active incidents, and 90-day historical uptime for ${data.title}.`,
+    url: canonical,
+    isPartOf: {
+      '@type': 'WebSite',
+      name: 'PingBEAT',
+      url: 'https://pingbeat.in',
+    },
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
       <SeoHead
         title={`${data.title} — Live Service Status | Powered by PingBEAT`}
         description={`Real-time service availability, active incidents, and 90-day historical uptime for ${data.title}. Powered by PingBEAT self-hosted monitoring.`}
+        canonical={canonical}
         robots="index, follow"
+        jsonLd={statusSchema}
       />
       <div className="max-w-4xl mx-auto w-full px-4 py-8 sm:py-12">
         {/* Header Title */}

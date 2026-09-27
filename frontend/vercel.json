@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/(robots.txt|sitemap.xml|favicon.svg|logo.svg)",
+      "source": "/(robots.txt|sitemap.xml|favicon.svg|logo.svg|og-image.png)",
       "headers": [
         {
           "key": "Cache-Control",

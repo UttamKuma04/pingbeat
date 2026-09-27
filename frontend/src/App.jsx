@@ -1,5 +1,8 @@
 import React from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+// Aliased: this app already has an "Analytics" page component (the in-product
+// monitoring dashboard), which is a different thing entirely.
+import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
@@ -17,6 +20,7 @@ import LandingPage from './pages/LandingPage'
 import AboutPage from './pages/AboutPage'
 import ComparePage from './pages/ComparePage'
 import CompareHubPage from './pages/CompareHubPage'
+import NotFoundPage from './pages/NotFoundPage'
 import ProtectedRoute from './components/ProtectedRoute'
 
 // A dedicated route element (rather than a value computed once in App) so
@@ -124,8 +128,16 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/*
+          Unknown URLs render a real 404 page carrying "noindex" rather than
+          redirecting to "/". Vercel serves index.html with a 200 for every
+          path, so a redirect made every typo'd or stale URL look like a
+          duplicate of the landing page (a soft 404 in Search Console); the
+          noindex page is what tells crawlers to drop the URL instead.
+        */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <VercelAnalytics />
     </BrowserRouter>
   )
 }

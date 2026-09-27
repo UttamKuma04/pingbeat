@@ -4,7 +4,10 @@ import { useLocation } from 'react-router-dom';
 const DEFAULT_TITLE = 'PingBEAT — Self-Hosted Uptime Monitoring, APM & Status Pages | 30s Checks';
 const DEFAULT_DESC = 'PingBEAT is a self-hosted uptime monitoring, APM, alerting, and status page platform with 30-second checks, SSL tracking, incident history, and SVG uptime badges.';
 const DEFAULT_CANONICAL = 'https://pingbeat.in';
-const DEFAULT_OG_IMAGE = 'https://pingbeat.in/logo.svg';
+// Must be a raster image: Facebook, LinkedIn, X and Slack all ignore SVG
+// og:image values and fall back to no preview card at all.
+const DEFAULT_OG_IMAGE = 'https://pingbeat.in/og-image.png';
+const DEFAULT_OG_IMAGE_ALT = 'PingBEAT — self-hosted uptime monitoring, APM and status pages';
 const DEFAULT_ROBOTS = 'index, follow';
 
 const setMetaTag = (attrName, attrVal, content) => {
@@ -58,6 +61,7 @@ export default function SeoHead({
   ogImage,
   jsonLd,
   keywords,
+  ogImageAlt,
 }) {
   const location = useLocation();
 
@@ -68,6 +72,7 @@ export default function SeoHead({
     const currentCanonical = canonical || `${DEFAULT_CANONICAL}${location.pathname === '/' ? '' : location.pathname}`;
     const currentRobots = robots || DEFAULT_ROBOTS;
     const currentOgImage = ogImage || DEFAULT_OG_IMAGE;
+    const currentOgImageAlt = ogImageAlt || DEFAULT_OG_IMAGE_ALT;
 
     // Apply values
     document.title = currentTitle;
@@ -86,13 +91,16 @@ export default function SeoHead({
     setMetaTag('property', 'og:type', ogType);
     setMetaTag('property', 'og:url', currentCanonical);
     setMetaTag('property', 'og:image', currentOgImage);
+    setMetaTag('property', 'og:image:alt', currentOgImageAlt);
     setMetaTag('property', 'og:site_name', 'PingBEAT');
+    setMetaTag('property', 'og:locale', 'en_US');
 
     // Twitter
     setMetaTag('name', 'twitter:card', 'summary_large_image');
     setMetaTag('name', 'twitter:title', currentTitle);
     setMetaTag('name', 'twitter:description', currentDesc);
     setMetaTag('name', 'twitter:image', currentOgImage);
+    setMetaTag('name', 'twitter:image:alt', currentOgImageAlt);
 
     // Canonical link
     setLinkTag('canonical', currentCanonical);
@@ -114,9 +122,11 @@ export default function SeoHead({
       setMetaTag('property', 'og:type', 'website');
       setMetaTag('property', 'og:url', DEFAULT_CANONICAL);
       setMetaTag('property', 'og:image', DEFAULT_OG_IMAGE);
+      setMetaTag('property', 'og:image:alt', DEFAULT_OG_IMAGE_ALT);
       setMetaTag('name', 'twitter:title', DEFAULT_TITLE);
       setMetaTag('name', 'twitter:description', DEFAULT_DESC);
       setMetaTag('name', 'twitter:image', DEFAULT_OG_IMAGE);
+      setMetaTag('name', 'twitter:image:alt', DEFAULT_OG_IMAGE_ALT);
       setLinkTag('canonical', DEFAULT_CANONICAL);
       setJsonLd('seo-jsonld-schema', null);
       // Remove keywords tag on unmount if it was injected
@@ -124,7 +134,7 @@ export default function SeoHead({
         removeMetaTag('name', 'keywords');
       }
     };
-  }, [title, description, canonical, robots, ogType, ogImage, jsonLd, keywords, location.pathname]);
+  }, [title, description, canonical, robots, ogType, ogImage, ogImageAlt, jsonLd, keywords, location.pathname]);
 
   return null; // This component doesn't render any visible UI
 }
