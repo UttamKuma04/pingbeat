@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Populate the pingbeat/app secret in AWS Secrets Manager.
 #
-# Values are read from a local env file (default backend/.env, i.e. the ones
-# already in use on Render) so that no live third-party key is ever written
-# into this repository. SECRET_KEY is left alone: CloudFormation generated it
+# Values are read from a local env file (default backend/.env) so that no
+# live third-party key is ever written into this repository. SECRET_KEY is left alone: CloudFormation generated it
 # inside the secret and it must not be rotated casually, because rotating it
 # invalidates every active session and password-reset token.
 #
@@ -33,7 +32,7 @@ for line in open(env_file, encoding="utf-8"):
     k, v = line.split("=", 1)
     src[k.strip()] = v.strip()
 
-# Carried over from Render as-is.
+# Carried over from the local env file as-is.
 CARRY = [
     "BREVO_API_KEY", "BREVO_SENDER_EMAIL", "BREVO_SENDER_NAME",
     "PINGBEAT_APM_API_KEY", "PINGBEAT_APM_FLUSH_INTERVAL_SECONDS",
@@ -65,8 +64,8 @@ desired.update({
     "CORS_ALLOWED_ORIGINS": "https://pingbeat.in,https://www.pingbeat.in,https://api.pingbeat.in",
     "CSRF_TRUSTED_ORIGINS": "https://api.pingbeat.in,https://pingbeat.in,https://www.pingbeat.in",
     "PINGBEAT_APM_INGEST_URL": "https://api.pingbeat.in/api/apm/ingest/",
-    # Stamped onto every MonitorLog row. Was "us-east" on Render (Oregon);
-    # probes now originate from ap-south-1, and the logs should say so.
+    # Stamped onto every MonitorLog row. Probes originate from ap-south-1,
+    # and the logs should say so.
     "PROBE_REGION": "ap-south",
     "TRUST_PROXY_SSL_HEADER": "True",
     # Django keeps connections open for 10 min; db.t4g.micro allows ~85 total.

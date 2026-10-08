@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Switch production traffic for pingbeat.in from Render/Vercel to AWS.
+# Switch production traffic for pingbeat.in to AWS.
 #
 # Preconditions, all checked before anything changes:
 #   1. The pingbeat.in nameservers point at the Route 53 delegation set.
@@ -73,7 +73,7 @@ done
 if [ "$LIVE_NS" -ge 1 ]; then
   echo "  OK    nameservers delegated to Route 53 (confirmed at the .in registry)"
   # Caches that still hold the old delegation keep sending users to the
-  # Hostinger zone, and therefore to Render, until their TTL expires. Surface
+  # Hostinger zone until their TTL expires. Surface
   # which ones, because that is the real cutover risk - see the note below.
   for r in 8.8.8.8 1.1.1.1 9.9.9.9; do
     c="$(nslookup -type=NS pingbeat.in "$r" 2>/dev/null | grep -c 'awsdns' || true)"
@@ -131,7 +131,7 @@ else
 fi
 
 # --- 2. final database sync ----------------------------------------------
-# Supabase has kept taking writes from Render since the first load, so this
+# Supabase has kept taking writes since the first load, so this
 # replaces the RDS copy with current data. The restore is idempotent
 # (--clean --if-exists), which is what makes a re-run safe.
 echo

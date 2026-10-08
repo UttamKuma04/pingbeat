@@ -34,7 +34,7 @@
 
 # Canonical HTTPS host. Caddy retries certificate issuance in the background,
 # so this block does not prevent the :80 block below from serving while DNS
-# for api.pingbeat.in still points at Render (pre-cutover).
+# for api.pingbeat.in still points elsewhere (pre-cutover).
 api.pingbeat.in {
 	import app
 
