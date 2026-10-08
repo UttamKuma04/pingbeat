@@ -42,8 +42,8 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://api.pingbeat.in/api/:path*"
+      "source": "/api/(.*)",
+      "destination": "https://api.pingbeat.in/api/$1"
     },
     {
       "source": "/sitemap.xml",
