@@ -9,7 +9,7 @@ app.autodiscover_tasks()
 
 """Celery app bootstrap.
 
-Beat runs on Render with the Django database scheduler:
+Beat runs with the Django database scheduler:
 `django_celery_beat.schedulers:DatabaseScheduler`.
 
 Keep periodic task definitions in `django_celery_beat` only so each task is

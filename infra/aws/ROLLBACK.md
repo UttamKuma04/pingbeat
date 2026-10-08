@@ -1,126 +1,63 @@
 # PingBEAT rollback procedure
 
-The migration was done additively. Nothing on Render, Vercel or Supabase was
-stopped, deleted or reconfigured, so **rollback is a DNS change and nothing
-else** — there is no restore step and nothing to rebuild.
+## There is no platform fallback any more
 
-## What is still running as a fallback
+This document used to describe rolling production back to Render. **Render is no
+longer part of this project.** The blueprint (`render.yaml`), the DNS rollback
+script that repointed `api.pingbeat.in` at `pingbeat-3.onrender.com`, and the
+Render Redis broker in `backend/.env` have all been removed. Do not reintroduce
+them, and do not treat any `*.onrender.com` host as a fallback target — those
+services are not maintained and were last observed returning 503.
+
+The AWS environment that this directory provisions is also **not currently
+running**. As of 2026-10-09 all five stacks (`network`, `data`, `compute`,
+`frontend`, `monitoring`) are `DELETE_COMPLETE`, there are no EC2 instances or
+Elastic IPs, and the Route 53 hosted zone for `pingbeat.in` has been deleted.
+
+What is actually live:
 
 | Component | Location | State |
 |---|---|---|
-| Backend (web) | Render `pingbeat-3` (`api.pingbeat.in` target) | running, untouched |
-| Backend (web, second instance) | Render `pingbeat` / `pingbeat-tf8x.onrender.com` | running, untouched |
-| Celery worker + beat | wherever they were before the migration | untouched |
-| Database | Supabase `aws-1-ap-south-1.pooler.supabase.com` | running, untouched, still receiving writes from Render |
-| Redis | Render Key Value instance (Oregon) | running, untouched |
-| Frontend | Vercel | running, untouched |
+| Frontend | Vercel | running, serving the current build |
+| Database | Supabase `aws-1-ap-south-1.pooler.supabase.com` | running |
+| Backend / API | **nowhere** | no host is serving `api.pingbeat.in` |
+| Celery worker + beat | **nowhere** | broker removed with Render |
+| DNS | Hostinger zone, served by `hermes`/`artemis.dns-parking.com` | see below |
 
-Because the Render backend never stopped, Supabase has stayed current the whole
-time. The AWS deployment is a *copy*, not a move.
+So there is nothing to roll *back to*. Restoring service means choosing a host
+for the backend and deploying it — either by recreating the stacks in
+`cloudformation/` via `scripts/deploy.sh`, or by running
+`docker-compose.prod.yml` (which brings its own Redis container, so it has no
+external broker dependency) on a host of your choosing.
 
-## Rollback
+## DNS
 
-```bash
-export AWS_PROFILE=pingbeat
-infra/aws/scripts/rollback-dns.sh            # dry run, prints what it would do
-infra/aws/scripts/rollback-dns.sh --apply    # actually roll back
+The domain is registered at Hostinger. The nameservers at the registrar must
+point at the pair that actually serves the zone:
+
+```
+hermes.dns-parking.com
+artemis.dns-parking.com
 ```
 
-This restores three records in the Route 53 zone:
+`ns1.dns-parking.com` and `ns2.dns-parking.com` do **not** host this zone and
+will leave the domain unresolvable. Records needed in that zone:
 
-| Record | Back to |
-|---|---|
-| `api.pingbeat.in` CNAME | `pingbeat-3.onrender.com` |
-| `www.pingbeat.in` CNAME | `d920a5ae8a6453e2.vercel-dns-017.com` |
-| `pingbeat.in` A | `216.198.79.1` (Vercel) |
+| Record | Type | Value |
+|---|---|---|
+| `pingbeat.in` | A | `216.198.79.1` (Vercel) |
+| `www` | CNAME | `d920a5ae8a6453e2.vercel-dns-017.com` |
+| `api` | — | whatever host ends up serving the backend |
 
-### Before relying on this: check Render still claims the hostname
+Do not leave `api` pointing at a released Elastic IP. AWS reassigns released
+addresses to other customers, which hands your hostname to a stranger and lets
+them pass an HTTP-01 challenge for it.
 
-During the cutover the `api.pingbeat.in` custom domain was removed from the
-Render service. **Reverting DNS is not sufficient on its own if that is still
-the case** — Render routes by Host header, and will refuse a hostname it has no
-custom-domain entry for, so rollback would restore DNS and still serve errors.
+## Rolling back a bad AWS deploy
 
-Re-add it in the Render dashboard for the service behind `pingbeat-3`:
-Settings → Custom Domains → Add `api.pingbeat.in`. Render will list it as
-unverified because DNS now points at AWS; that is expected and harmless. The
-entry only needs to *exist* so that a rollback works immediately rather than
-requiring a dashboard edit during an incident.
-
-Confirm the service itself is alive at any time with:
-
-```bash
-curl -sI https://pingbeat-3.onrender.com/robots.txt   # expect 200
-```
-
-### Applying the rollback
-
-There are now **two** DNS records to revert, because the cutover deliberately
-pointed both zones at AWS to eliminate the stale-resolver split:
-
-1. **Route 53** — `rollback-dns.sh --apply` handles this.
-2. **Hostinger** — the `api` record must be changed back **by hand**: delete the
-   `A` record pointing at the Elastic IP and recreate the `CNAME` to
-   `pingbeat-3.onrender.com`. Resolvers still holding the old delegation read
-   this zone, so skipping it leaves some users pointed at AWS.
-
-TTLs are 60s in Route 53 and 300s at Hostinger, so this is live within a few
-minutes. Verify:
-
-```bash
-nslookup api.pingbeat.in 8.8.8.8
-curl -sI https://api.pingbeat.in/robots.txt     # expect Server: cloudflare (Render)
-curl -sI https://www.pingbeat.in/               # expect Server: Vercel
-```
-
-### If the Route 53 zone itself is the problem
-
-A second, independent escape hatch: change the nameservers at Hostinger back to
-`hermes.dns-parking.com` and `artemis.dns-parking.com`. The original Hostinger
-zone records are still there, so this reverts to the pre-migration DNS entirely
-and takes AWS out of the path. This is slower (NS TTL, typically under an hour)
-so prefer the record-level rollback above.
-
-## The one thing rollback does not reverse
-
-Writes that landed in **RDS** after cutover do not exist in Supabase. Rolling
-back DNS sends traffic to Render/Supabase, which will be missing whatever was
-written on AWS in the interim.
-
-What that means in practice, by table:
-
-- `monitoring_monitorlog`, `monitoring_apimetric`, `monitoring_apimetricsummary` —
-  append-only telemetry regenerated every 30–60s. Losing an interval of these is
-  not meaningful; they refill on their own.
-- `auth_user`, `monitoring_monitor`, `monitoring_statuspage`,
-  `monitoring_application` — real user data. A signup or a new monitor created
-  on AWS after cutover would be lost.
-
-So: if rollback happens **within minutes** of cutover, just roll back. If AWS
-has been serving production for longer and users have signed up or created
-monitors, carry those rows back first:
-
-```bash
-# Dump only the user-data tables from RDS, then load into Supabase.
-aws ssm start-session --target <instance-id>
-# on the host:
-docker run --rm -i -e PGSSLMODE=require -v /tmp/pgmig:/work postgres:17-alpine \
-  pg_dump "<rds-url>" --data-only \
-    -t auth_user -t monitoring_monitor -t monitoring_statuspage \
-    -t monitoring_statuspage_monitors -t monitoring_application \
-    -t monitoring_maintenancewindow \
-    -Fc -f /work/aws-delta.dump
-```
-
-Then restore into Supabase with `--data-only` and resolve primary-key conflicts
-by hand — sequences will have diverged between the two databases. This is a
-manual reconciliation, not a scripted one, which is the main reason to decide
-quickly whether AWS is keeping production.
-
-## Rolling back a bad AWS deploy (not a platform rollback)
-
-If AWS itself is fine but a code deploy broke something, the previous source
-bundle is still on the host and every version is retained in S3:
+Applies only once the stacks are running again. If AWS itself is fine but a code
+deploy broke something, the previous source bundle is kept on the host and every
+version is retained in S3:
 
 ```bash
 ACCT=$(aws sts get-caller-identity --query Account --output text)
@@ -137,20 +74,21 @@ aws s3api get-object --bucket pingbeat-artifacts-$ACCT \
 ```
 
 Database rollback for a bad migration uses the RDS automated backups (7-day
-retention, point-in-time recovery) or the pre-cutover Supabase dumps archived in
-`s3://pingbeat-backups-$ACCT/supabase-dumps/`.
+retention, point-in-time recovery) or the Supabase dumps archived in
+`s3://pingbeat-backups-$ACCT/supabase-dumps/` — both only exist if the `data`
+stack and that bucket are still present.
 
-## Decommissioning (only once AWS is proven)
+## Credentials to rotate
 
-Do not do any of this until you are confident. It is all irreversible, and it is
-what removes the rollback path.
+Every value below sat in plaintext in `backend/.env` while both environments
+were live, and some were shared with Render:
 
-1. Delete the `pingbeat/migration-source` secret and drop its entry from the
-   instance role in `cloudformation/03-compute.yaml`.
-2. Suspend (do not delete) the Render services, and watch for a week.
-3. Remove the Vercel project's `/api` rewrite, then the project.
-4. Take a final Supabase dump to S3, then pause the Supabase project.
-5. Rotate every credential that was shared between the two environments — the
-   Brevo API key, the APM ingest key, the Supabase database password and the
-   Render API key. They all existed in plaintext in `backend/.env` during the
-   migration.
+- the Brevo API key
+- the APM ingest key
+- the Supabase database password
+- the Render Key Value (Redis) connection string — rendered moot by deleting the
+  Render account, but rotate anything that reused its password
+- any Render API key issued for deploys
+
+Delete the Render services and account outright rather than suspending them;
+there is no longer a reason to keep them reachable.

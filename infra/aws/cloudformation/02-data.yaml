@@ -43,9 +43,9 @@ Resources:
         - Key: Project
           Value: !Ref ProjectName
 
-  # Application environment. Only SECRET_KEY is generated here; the values
-  # carried over from Render are written in afterwards by the migration script
-  # so that live third-party keys are never committed to this repository.
+  # Application environment. Only SECRET_KEY is generated here; the live
+  # third-party values are written in afterwards by seed-secrets.sh so that no
+  # real key is ever committed to this repository.
   AppSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
