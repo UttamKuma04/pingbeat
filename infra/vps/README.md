@@ -7,6 +7,37 @@ for TLS, so the only external dependency is the Supabase database.
 Supersedes the AWS path in `../aws/` (all of those stacks are currently torn
 down) and the Render deployment (removed from the project entirely).
 
+## Current deployment
+
+Provisioned 2026-10-09 in AWS account 889971544068, region ap-south-1. These are
+resource identifiers, not secrets.
+
+| | |
+|---|---|
+| Instance | `i-03e4ebf2bb24e2609` (t4g.small, Ubuntu 24.04 arm64) |
+| Elastic IP | `16.4.97.208` (allocation `eipalloc-0c1de57e3e302522e`) |
+| Security group | `sg-048e09f2ac432f160` |
+| Key pair | `pingbeat-vps`, private key at `~/.ssh/pingbeat-vps.pem` |
+| Source | `/opt/pingbeat/src`, config in `/opt/pingbeat/{.env,Caddyfile}` |
+
+```bash
+ssh -i ~/.ssh/pingbeat-vps.pem ubuntu@16.4.97.208
+```
+
+SSH is restricted to a single operator IP. If your home address changes you will
+be locked out until you authorise the new one:
+
+```bash
+aws ec2 authorize-security-group-ingress --group-id sg-048e09f2ac432f160   --protocol tcp --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"
+```
+
+Ports 80 and 443 are open to the world; 80 must stay that way for Let's Encrypt
+renewals.
+
+The instance was created directly rather than through `../aws/cloudformation/`,
+because this is a single box running the compose stack against Supabase, not the
+full VPC/RDS/CloudFront architecture those templates build.
+
 ## What you need first
 
 - A VPS running Ubuntu 22.04 or 24.04. 2 vCPU / 2 GB RAM is enough — the probe
