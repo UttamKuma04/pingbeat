@@ -9,26 +9,34 @@ down) and the Render deployment (removed from the project entirely).
 
 ## Current deployment
 
-Provisioned 2026-10-09 in AWS account 889971544068, region ap-south-1. These are
-resource identifiers, not secrets.
+Provisioned 2026-10-28 in AWS account 564580818691, region ap-south-1, under the
+`pingbeat-credits` AWS CLI/SSO profile. These are resource identifiers, not
+secrets.
+
+Supersedes the previous instance in account 889971544068 (`i-03e4ebf2bb24e2609`,
+EIP `16.4.97.208`), which has been terminated — that account's credits were
+being consumed with nothing to show for it, so the stack was moved wholesale to
+this account to use its AWS credits instead.
 
 | | |
 |---|---|
-| Instance | `i-03e4ebf2bb24e2609` (t4g.small, Ubuntu 24.04 arm64) |
-| Elastic IP | `16.4.97.208` (allocation `eipalloc-0c1de57e3e302522e`) |
-| Security group | `sg-048e09f2ac432f160` |
-| Key pair | `pingbeat-vps`, private key at `~/.ssh/pingbeat-vps.pem` |
+| Instance | `i-05bb097d78d067712` (t4g.small, Ubuntu 24.04 arm64) |
+| Elastic IP | `3.7.30.69` |
+| Security group | `sg-0afd57bfdf0edf81a` |
+| Key pair | `pingbeat-vps-credits`, private key at `~/.ssh/pingbeat-vps-credits.pem` |
 | Source | `/opt/pingbeat/src`, config in `/opt/pingbeat/{.env,Caddyfile}` |
+| GitHub access | read-only deploy key on the repo (title `pingbeat-vps-credits`), private key at `~/.ssh/github_deploy` on the host — HTTPS clone no longer works since GitHub dropped password auth |
 
 ```bash
-ssh -i ~/.ssh/pingbeat-vps.pem ubuntu@16.4.97.208
+aws sso login --profile pingbeat-credits
+ssh -i ~/.ssh/pingbeat-vps-credits.pem ubuntu@3.7.30.69
 ```
 
 SSH is restricted to a single operator IP. If your home address changes you will
 be locked out until you authorise the new one:
 
 ```bash
-aws ec2 authorize-security-group-ingress --group-id sg-048e09f2ac432f160   --protocol tcp --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"
+aws ec2 authorize-security-group-ingress --profile pingbeat-credits --region ap-south-1 --group-id sg-0afd57bfdf0edf81a --protocol tcp --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"
 ```
 
 Ports 80 and 443 are open to the world; 80 must stay that way for Let's Encrypt
@@ -71,9 +79,18 @@ ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
 `/opt/pingbeat/Caddyfile`, both by absolute path, so those two files live
 outside the checkout.
 
+GitHub no longer accepts a password over HTTPS for git operations, so cloning
+needs either a personal access token or, preferably, a read-only deploy key
+scoped to just this repo (repo → Settings → Deploy keys → Add deploy key, write
+access unchecked):
+
 ```bash
 mkdir -p /opt/pingbeat
-git clone https://github.com/UttamKuma04/pingbeat.git /opt/pingbeat/src
+ssh-keygen -t ed25519 -C "<host-name>" -f ~/.ssh/github_deploy -N ""
+cat ~/.ssh/github_deploy.pub   # paste into the repo's Deploy keys page
+
+GIT_SSH_COMMAND="ssh -i ~/.ssh/github_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+  git clone git@github.com:UttamKuma04/pingbeat.git /opt/pingbeat/src
 
 cp /opt/pingbeat/src/infra/vps/Caddyfile /opt/pingbeat/Caddyfile
 
