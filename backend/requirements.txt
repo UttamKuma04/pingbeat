@@ -5,6 +5,16 @@ django-cors-headers>=4.3
 celery>=5.3
 django-celery-beat>=2.6
 redis>=5.0
+# Declared explicitly because kombu does not declare it but imports it.
+# kombu 5.7.0's redis transport does `from packaging.version import Version`
+# while its own metadata lists only amqp and vine, so a fresh image that
+# resolves that version installs a broker transport it cannot import. Celery
+# then crash-loops on startup with ModuleNotFoundError: No module named
+# 'packaging', taking down check_monitors and the whole APM pipeline, and any
+# .delay() call in the web process 500s. Nothing here is pinned, so this
+# surfaces only on a rebuild - the image that happened to resolve an older
+# kombu kept working for weeks.
+packaging>=23.0
 psycopg2-binary>=2.9
 requests>=2.31
 gunicorn>=22.0
