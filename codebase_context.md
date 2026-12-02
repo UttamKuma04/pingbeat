@@ -64,7 +64,7 @@ Directory tree note: this snapshot predates the APM addition. New/changed files 
 - `frontend/src/pages/CompareHubPage.jsx` and `frontend/src/pages/ComparePage.jsx` for the SEO comparison hub and competitor pages.
 - `frontend/src/pages/IncidentsPage.jsx`, `frontend/src/pages/LogsExplorer.jsx`, and `frontend/src/pages/SettingsPage.jsx` for incident review, log search, and workspace settings.
 - `docs/APM_ARCHITECTURE.md` for the detailed APM architecture and SDK design.
-- `docs/sdk/pingbeat_sdk.py` and `docs/sdk/pingbeat_sdk.js` for standalone SDK examples.
+- `frontend/public/sdk/pingbeat_sdk.py` and `frontend/public/sdk/pingbeat_sdk.js` for the single-file SDKs. They live under `frontend/public/` so the Vite build serves them at `/sdk/pingbeat_sdk.py` and `/sdk/pingbeat_sdk.js`, which is where the `/apm/doc` guide sends users to download them.
 
 ---
 
@@ -104,8 +104,15 @@ Represents an application instrumented by the PingBEAT APM SDK.
 
 ### 7. `ApiMetric`
 Stores raw API performance events sent by SDK batches.
-- **Fields**: `application` (FK), `endpoint`, `method`, `status_code`, `response_time_ms`, `timestamp`, `created_at`.
+- **Fields**: `application` (FK), `endpoint`, `method`, `status_code`, `response_time_ms`, `timestamp`, `error_message`, `created_at`.
 - **Indexes**: Optimized for application/time, endpoint/time, and status/time analytics queries.
+- **Deliberately not unique** on `application + endpoint + method + status_code + timestamp`.
+  Migration `0006` added that constraint for replay safety and `0010` removed it: combined with
+  `bulk_create(ignore_conflicts=True)` it silently discarded real traffic, since two genuine
+  requests can share all five values. Any SDK sending second-resolution timestamps collapsed a
+  whole second of traffic to one row while ingest still reported the full `queued_metrics`.
+  Replay protection is now per batch in `apm_ingest` (see below).
+- **Retention**: `APM_METRIC_RETENTION_DAYS` (default 7), shorter than summaries.
 
 ### 8. `ApiMetricSummary`
 Stores minute-level APM rollups used by dashboard APIs.
@@ -131,13 +138,43 @@ Background jobs are defined in `backend/monitoring/tasks.py` and `backend/accoun
    - Scheduled via Celery Beat to run **daily at midnight**.
    - Deletes logs older than 30 days to avoid db bloat.
 5. **`process_apm_metrics(application_id, metrics)`**
-   - Persists SDK metric batches using `bulk_create`.
+   - Persists SDK metric batches using `bulk_create` inside a transaction, so a failed retry
+     cannot land a partial batch twice now that `ApiMetric` has no uniqueness constraint.
    - Called asynchronously through Celery in production-style mode.
    - Can be called synchronously in local `DEBUG=True` mode through `PINGBEAT_APM_SYNC_INGEST`.
 6. **`aggregate_apm_metrics(minutes_back=10)`**
    - Scheduled via Celery Beat to run **every 60 seconds**.
    - Aggregates raw `ApiMetric` rows into `ApiMetricSummary` minute buckets.
    - Calculates request count, average response time, P95 latency, P99 latency, and 4xx/5xx error rate.
+   - Skips the current, still-filling minute, so a metric is visible on the dashboard roughly a
+     minute after it is ingested (plus up to the SDK's 30s buffer).
+
+### APM ingest contract
+
+`apm_ingest` (`POST /api/apm/ingest/`) accepts the API key in the `X-API-Key` header or as
+`api_key` in the body, and:
+
+- Rate limits to `APM_INGEST_RATE_LIMIT` (default 60) **requests** per key per 60s window,
+  reporting `X-RateLimit-Limit` / `-Remaining` / `-Window`. The cap is on request count, not
+  metric count: a batch may carry up to 1000 metrics.
+- Fingerprints each payload per application and answers `{"status": "duplicate"}` for an
+  identical payload seen within `APM_INGEST_REPLAY_WINDOW_SECONDS` (300). This is what absorbs
+  an SDK retrying a POST it never saw a response to; it replaces the row-level dedup constraint
+  dropped in migration `0010`. Real traffic always differs by timestamp, so it is never
+  suppressed. If Redis is unavailable the check fails open — a double-counted retry beats
+  dropping live traffic.
+
+### Dashboard aggregate weighting
+
+`ApiMetricSummary` rows are per (endpoint, minute), so every average read back out of them must
+be weighted by `requests_count`. `apm_endpoints` and `apm_traffic` previously used a plain
+`Avg()`, which gave a minute with one request the same weight as a minute with ten thousand —
+reporting 505ms/50% where the true figures were 11ms/0.1%, and visibly disagreeing with the
+overview cards. Both now sum `metric * requests_count` and divide by the total.
+
+Error and Apdex figures read raw `ApiMetric` rows, which are retained for 7 days against the
+summaries' 90, so those views clamp their window to the retention period and return
+`window_hours` / `requested_window_hours` rather than presenting a partial range as complete.
 
 ### PingBEAT APM Middleware
 

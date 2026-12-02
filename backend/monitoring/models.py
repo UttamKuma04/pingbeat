@@ -155,12 +155,11 @@ class ApiMetric(models.Model):
 
     class Meta:
         ordering = ['-timestamp']
-        constraints = [
-            models.UniqueConstraint(
-                fields=['application', 'endpoint', 'method', 'status_code', 'timestamp'],
-                name='apimetric_dedup_constraint',
-            )
-        ]
+        # Deliberately no uniqueness over
+        # (application, endpoint, method, status_code, timestamp): two real
+        # requests can share all five values, and treating that as a replay
+        # silently dropped most of a busy endpoint's traffic. Replay
+        # protection is done per batch in apm_ingest instead.
         indexes = [
             models.Index(fields=['application', 'timestamp']),
             models.Index(fields=['application', 'endpoint', 'timestamp']),

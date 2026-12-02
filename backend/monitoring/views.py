@@ -1,8 +1,14 @@
 import csv
+import hashlib
+import json
+import logging
 from django.core.cache import cache
 from datetime import timedelta
 from django.utils import timezone
-from django.db.models import Avg, Min, Max, Count, Sum, Q, Prefetch, Subquery, OuterRef
+from django.db.models import (
+    Avg, Count, ExpressionWrapper, F, FloatField, Max, Min, OuterRef,
+    Prefetch, Q, Subquery, Sum,
+)
 from django.db.models.functions import ExtractHour
 from django.http import HttpResponse
 from django.conf import settings
@@ -35,8 +41,15 @@ from .serializers import (
 )
 from .tasks import aggregate_apm_metrics, process_apm_metrics
 
+logger = logging.getLogger(__name__)
+
 MAX_MONITORS_PER_USER = 10
 MAX_APM_APPLICATIONS_PER_USER = 5
+# How long an identical ingest payload is remembered as already-processed.
+# Long enough to absorb an SDK's retry of a timed-out POST, short enough
+# that a service legitimately replaying the same batch shape much later
+# is not silenced.
+APM_INGEST_REPLAY_WINDOW_SECONDS = 300
 
 def _cache_get(key):
     try:
@@ -769,30 +782,96 @@ def apm_ingest(request):
             'error_message': metric.get('error_message') or '',
         })
 
-    if getattr(settings, 'PINGBEAT_APM_SYNC_INGEST', False):
-        process_apm_metrics(application.id, metrics)
-        aggregate_apm_metrics(60)
-    else:
-        process_apm_metrics.delay(application.id, metrics)
+    # Replay protection, replacing the row-level dedup constraint dropped in
+    # migration 0010. An SDK that times out waiting for this response retries
+    # the identical payload, which is the only duplicate we actually want to
+    # suppress; two real requests that happen to share a timestamp are not
+    # duplicates and must both be counted.
+    batch_fingerprint = hashlib.sha256(
+        json.dumps([application.id] + metrics, sort_keys=True).encode()
+    ).hexdigest()
+    replay_key = f'apm_ingest_batch:{application.id}:{batch_fingerprint}'
+    try:
+        is_new_batch = cache.add(replay_key, '1', timeout=APM_INGEST_REPLAY_WINDOW_SECONDS)
+    except Exception:
+        # Losing Redis must not stop ingestion; at worst a retried batch is
+        # counted twice, which is better than dropping live traffic.
+        logger.warning('APM ingest replay check unavailable', exc_info=True)
+        is_new_batch = True
 
-    remaining = max(max_requests - (current + 1), 0)
-    response = Response({
-        'status': 'accepted',
-        'application_id': application.id,
-        'queued_metrics': len(metrics),
-    }, status=status.HTTP_202_ACCEPTED)
+    if not is_new_batch:
+        response = Response({
+            'status': 'duplicate',
+            'application_id': application.id,
+            'queued_metrics': 0,
+        }, status=status.HTTP_202_ACCEPTED)
+    else:
+        if getattr(settings, 'PINGBEAT_APM_SYNC_INGEST', False):
+            process_apm_metrics(application.id, metrics)
+            # Sync mode exists so a local setup works without a Celery worker
+            # or beat, so ingest has to aggregate inline. Keep the window
+            # small: aggregate_apm_metrics scans every raw metric in it on
+            # each call, and 60 minutes meant re-scanning an hour of data on
+            # every single ingest POST. Aggregation always skips the current,
+            # still-filling minute, so a few minutes is all that is needed to
+            # catch the previous one.
+            aggregate_apm_metrics(5)
+        else:
+            process_apm_metrics.delay(application.id, metrics)
+
+        response = Response({
+            'status': 'accepted',
+            'application_id': application.id,
+            'queued_metrics': len(metrics),
+        }, status=status.HTTP_202_ACCEPTED)
+
+    # current already includes this request, so remaining is the limit minus
+    # what has been consumed - not minus current + 1, which under-reported the
+    # budget by one and made clients back off a request early.
+    remaining = max(max_requests - current, 0)
     response['X-RateLimit-Limit'] = str(max_requests)
     response['X-RateLimit-Remaining'] = str(remaining)
     response['X-RateLimit-Window'] = str(window_seconds)
     return response
 
 
-def _user_apm_summaries(request):
+def _apm_hours(request):
+    """Requested dashboard window in hours, clamped to 1h..30d."""
     try:
         hours = int(request.query_params.get('hours', 24))
     except (TypeError, ValueError):
         hours = 24
-    since = timezone.now() - timedelta(hours=max(min(hours, 24 * 30), 1))
+    return max(min(hours, 24 * 30), 1)
+
+
+def _apm_raw_hours(hours):
+    """Window for queries against raw ApiMetric rows.
+
+    cleanup_old_logs deletes raw metrics after APM_METRIC_RETENTION_DAYS
+    (default 7) while summaries live for APM_SUMMARY_RETENTION_DAYS (default
+    90), so a 30-day request mixes a full summary-backed request count with
+    error and Apdex figures covering only the last few days. Clamp the raw
+    window to what is actually retained and report the clamp, instead of
+    presenting a partial result as if it covered the whole range.
+    """
+    retention_hours = getattr(settings, 'APM_METRIC_RETENTION_DAYS', 7) * 24
+    return max(min(hours, retention_hours), 1)
+
+
+def _weight(field):
+    """field * requests_count, for summing a request-weighted average."""
+    return ExpressionWrapper(F(field) * F('requests_count'), output_field=FloatField())
+
+
+def _weighted(weighted_total, requests_count):
+    """Turn a Sum(metric * requests_count) back into a per-request average."""
+    if not requests_count:
+        return 0
+    return round((weighted_total or 0) / requests_count, 2)
+
+
+def _user_apm_summaries(request):
+    since = timezone.now() - timedelta(hours=_apm_hours(request))
     queryset = ApiMetricSummary.objects.filter(
         application__user=request.user,
         minute_bucket__gte=since,
@@ -810,10 +889,7 @@ def _user_apm_summaries(request):
 @permission_classes([IsAuthenticated])
 def apm_analytics(request):
     """Overview cards for the APM dashboard."""
-    try:
-        hours = int(request.query_params.get('hours', 24))
-    except (TypeError, ValueError):
-        hours = 24
+    hours = _apm_hours(request)
     application_id = request.query_params.get('application_id', '')
     cache_key = f'apm_analytics:{request.user.id}:{hours}:{application_id}'
     cached = _cache_get(cache_key)
@@ -839,9 +915,10 @@ def apm_analytics(request):
 
     # Single conditional aggregate for APDEX: replaces 3 separate count queries
     apdex_threshold = 200
+    apdex_hours = _apm_raw_hours(hours)
     raw_metrics_qs = ApiMetric.objects.filter(
         application__user=request.user,
-        timestamp__gte=timezone.now() - timedelta(hours=max(min(hours, 24 * 30), 1)),
+        timestamp__gte=timezone.now() - timedelta(hours=apdex_hours),
     )
     if application_id:
         raw_metrics_qs = raw_metrics_qs.filter(application_id=application_id)
@@ -867,6 +944,10 @@ def apm_analytics(request):
         'p99_latency': round(max([row['p99_latency'] for row in rows], default=0), 2),
         'apdex_score': apdex_score,
         'apdex_threshold_ms': apdex_threshold,
+        # Apdex comes from raw metrics, which are retained for less time than
+        # the summaries behind the other figures here.
+        'apdex_window_hours': apdex_hours,
+        'requested_window_hours': hours,
     }
     _cache_set(cache_key, payload, timeout=30)
     return Response(payload)
@@ -876,32 +957,34 @@ def apm_analytics(request):
 @permission_classes([IsAuthenticated])
 def apm_endpoints(request):
     """Endpoint-level APM analytics."""
-    try:
-        hours = int(request.query_params.get('hours', 24))
-    except (TypeError, ValueError):
-        hours = 24
+    hours = _apm_hours(request)
     application_id = request.query_params.get('application_id', '')
     cache_key = f'apm_endpoints:{request.user.id}:{hours}:{application_id}'
     cached = _cache_get(cache_key)
     if cached is not None:
         return Response(cached)
 
+    # Each summary row is one minute of traffic for one endpoint, so a plain
+    # Avg() over those rows counts a minute with 1 request the same as a
+    # minute with 10,000. That made this table disagree with the overview
+    # cards and badly misreport both latency and error rate on bursty
+    # endpoints, so weight every per-minute average by its request count.
     data = _user_apm_summaries(request).values('endpoint').annotate(
-        requests_count=Sum('requests_count'),
-        avg_response_time=Avg('avg_response_time'),
+        requests_total=Sum('requests_count'),
+        latency_weighted=Sum(_weight('avg_response_time')),
+        errors_weighted=Sum(_weight('error_rate')),
         p95_latency=Max('p95_latency'),
         p99_latency=Max('p99_latency'),
-        error_rate=Avg('error_rate'),
-    ).order_by('-requests_count')[:25]
+    ).order_by('-requests_total')[:25]
 
     payload = [
         {
             'endpoint': row['endpoint'],
-            'requests_count': row['requests_count'],
-            'avg_response_time': round(row['avg_response_time'] or 0, 2),
+            'requests_count': row['requests_total'],
+            'avg_response_time': _weighted(row['latency_weighted'], row['requests_total']),
             'p95_latency': round(row['p95_latency'] or 0, 2),
             'p99_latency': round(row['p99_latency'] or 0, 2),
-            'error_rate': round(row['error_rate'] or 0, 2),
+            'error_rate': _weighted(row['errors_weighted'], row['requests_total']),
         }
         for row in data
     ]
@@ -913,28 +996,28 @@ def apm_endpoints(request):
 @permission_classes([IsAuthenticated])
 def apm_traffic(request):
     """Minute traffic and latency trend series."""
-    try:
-        hours = int(request.query_params.get('hours', 24))
-    except (TypeError, ValueError):
-        hours = 24
+    hours = _apm_hours(request)
     application_id = request.query_params.get('application_id', '')
     cache_key = f'apm_traffic:{request.user.id}:{hours}:{application_id}'
     cached = _cache_get(cache_key)
     if cached is not None:
         return Response(cached)
 
+    # One row per (endpoint, minute), so averaging across endpoints has the
+    # same weighting problem as apm_endpoints: a rarely-hit slow endpoint
+    # dragged the whole minute's latency up. Weight by request count.
     data = _user_apm_summaries(request).values('minute_bucket').annotate(
-        requests_count=Sum('requests_count'),
-        avg_response_time=Avg('avg_response_time'),
-        error_rate=Avg('error_rate'),
+        requests_total=Sum('requests_count'),
+        latency_weighted=Sum(_weight('avg_response_time')),
+        errors_weighted=Sum(_weight('error_rate')),
     ).order_by('minute_bucket')
 
     payload = [
         {
             'timestamp': row['minute_bucket'].isoformat(),
-            'requests_count': row['requests_count'],
-            'avg_response_time': round(row['avg_response_time'] or 0, 2),
-            'error_rate': round(row['error_rate'] or 0, 2),
+            'requests_count': row['requests_total'],
+            'avg_response_time': _weighted(row['latency_weighted'], row['requests_total']),
+            'error_rate': _weighted(row['errors_weighted'], row['requests_total']),
         }
         for row in data
     ]
@@ -946,17 +1029,15 @@ def apm_traffic(request):
 @permission_classes([IsAuthenticated])
 def apm_errors(request):
     """Raw error breakdown for application detail pages."""
-    try:
-        hours = int(request.query_params.get('hours', 24))
-    except (TypeError, ValueError):
-        hours = 24
+    hours = _apm_hours(request)
     application_id = request.query_params.get('application_id', '')
     cache_key = f'apm_errors:{request.user.id}:{hours}:{application_id}'
     cached = _cache_get(cache_key)
     if cached is not None:
         return Response(cached)
 
-    since = timezone.now() - timedelta(hours=max(min(hours, 24 * 30), 1))
+    raw_hours = _apm_raw_hours(hours)
+    since = timezone.now() - timedelta(hours=raw_hours)
     metrics = ApiMetric.objects.filter(
         application__user=request.user,
         timestamp__gte=since,
@@ -982,6 +1063,11 @@ def apm_errors(request):
 
     payload = {
         'total_errors': total_errors,
+        # Raw metrics are purged well before summaries are, so a 30-day
+        # request cannot return 30 days of errors. Report the window the
+        # counts below actually cover.
+        'window_hours': raw_hours,
+        'requested_window_hours': hours,
         'by_status_code': by_status_list,
         'top_error_endpoints': list(by_endpoint),
         'error_groups': list(groups),

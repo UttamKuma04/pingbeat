@@ -500,11 +500,13 @@ def process_apm_metrics(self, application_id, metrics):
                 error_message=(metric.get('error_message') or '')[:2000],
             ))
 
-        ApiMetric.objects.bulk_create(rows, batch_size=1000, ignore_conflicts=True)
-        # bulk_create(..., ignore_conflicts=True) silently drops rows that
-        # collide with the dedup constraint, so this counts rows attempted,
-        # not rows actually persisted.
-        return f"Queued {len(rows)} APM metrics for insert (duplicates ignored) for application {application_id}."
+        # atomic() is what makes the retry below safe now that ApiMetric has
+        # no uniqueness constraint to fall back on: a failure part-way
+        # through rolls the whole batch back, so the retry re-inserts it
+        # exactly once instead of duplicating whatever already landed.
+        with transaction.atomic():
+            ApiMetric.objects.bulk_create(rows, batch_size=1000)
+        return f"Inserted {len(rows)} APM metrics for application {application_id}."
     except Exception as exc:
         raise self.retry(exc=exc)
 
