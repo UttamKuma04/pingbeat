@@ -4,10 +4,28 @@ import BrandLogo from '../components/BrandLogo'
 import SeoHead from '../components/SeoHead'
 
 const ingestUrl = 'https://api.pingbeat.in/api/apm/ingest/'
+const sdkPyUrl = 'https://pingbeat.in/sdk/pingbeat_sdk.py'
+const sdkJsUrl = 'https://pingbeat.in/sdk/pingbeat_sdk.js'
+
+const downloadPyBlock = [
+  '# Download the single-file Python SDK into your project',
+  `curl -O ${sdkPyUrl}`,
+  '',
+  '# Its only dependency:',
+  'pip install requests',
+].join('\n')
+
+const downloadJsBlock = [
+  '# Download the single-file Node SDK into your project',
+  `curl -O ${sdkJsUrl}`,
+  '',
+  '# No dependencies: it uses global fetch (Node 18+) and falls back to http/https',
+].join('\n')
 
 const navSections = [
   ['introduction', 'Introduction'],
   ['quick-start', 'Quick Start'],
+  ['download', 'Download the SDK'],
   ['configuration', 'Configuration'],
   ['payload', 'Payload Format'],
   ['openapi', 'OpenAPI & Swagger'],
@@ -40,11 +58,13 @@ const examples = {
   },
   django: {
     label: 'Django',
-    install: 'pip install requests',
+    install: `curl -O ${sdkPyUrl} && pip install requests`,
     setup: [
       '# 1. Initialize the SDK (e.g., in settings.py or wsgi.py)',
+      '#    pingbeat_sdk.py must sit on your Python path - see Download the SDK.',
       'import pingbeat_sdk as pingbeat',
       '',
+      '# Reads PINGBEAT_APM_API_KEY / PINGBEAT_APM_INGEST_URL when omitted.',
       'pingbeat.init(',
       '    api_key="pb_your_api_key_here",',
       '    ingest_url="https://api.pingbeat.in/api/apm/ingest/",',
@@ -59,7 +79,7 @@ const examples = {
   },
   fastapi: {
     label: 'FastAPI',
-    install: 'pip install requests',
+    install: `curl -O ${sdkPyUrl} && pip install requests`,
     setup: [
       'from fastapi import FastAPI',
       'import pingbeat_sdk as pingbeat',
@@ -79,7 +99,7 @@ const examples = {
   },
   flask: {
     label: 'Flask',
-    install: 'pip install requests',
+    install: `curl -O ${sdkPyUrl} && pip install requests`,
     setup: [
       'from flask import Flask',
       'import pingbeat_sdk as pingbeat',
@@ -95,9 +115,10 @@ const examples = {
   },
   express: {
     label: 'Express',
-    install: 'npm install axios',
+    install: `curl -O ${sdkJsUrl}`,
     setup: [
       'const express = require("express");',
+      '// Resolves the pingbeat_sdk.js you downloaded next to this file.',
       'const pingbeat = require("./pingbeat_sdk");',
       '',
       'pingbeat.init({',
@@ -112,7 +133,8 @@ const examples = {
 }
 
 const envBlock = [
-  '# The SDKs can be configured dynamically by parameters to init() or via env vars',
+  '# Both SDKs read these when the matching init() argument is omitted,',
+  '# so a bare init() is enough if the environment is set.',
   'PINGBEAT_APM_API_KEY=pb_your_api_key_here',
   `PINGBEAT_APM_INGEST_URL=${ingestUrl}`,
   'PINGBEAT_APM_TIMEOUT_SECONDS=5',
@@ -624,18 +646,23 @@ function ApmSdkDocs() {
       },
       {
         "@type": "HowToStep",
-        "text": "Set the environment variables in your application.",
+        "text": "Download the single-file SDK into your project.",
         "position": 4
       },
       {
         "@type": "HowToStep",
-        "text": "Add the middleware or request hook for your framework.",
+        "text": "Set the environment variables in your application.",
         "position": 5
       },
       {
         "@type": "HowToStep",
-        "text": "Make a request to your service and check APM after one aggregation cycle.",
+        "text": "Add the middleware or request hook for your framework.",
         "position": 6
+      },
+      {
+        "@type": "HowToStep",
+        "text": "Send traffic and check APM after about two minutes.",
+        "position": 7
       }
     ]
   };
@@ -711,9 +738,46 @@ function ApmSdkDocs() {
                 'Open PingBEAT and go to APM.',
                 'Create an application for the service and environment you want to monitor.',
                 'Copy the generated API key. It starts with pb_.',
+                'Download the single-file SDK into your project.',
                 'Set the environment variables in your application.',
                 'Add the middleware or request hook for your framework.',
-                'Make a request to your service and check APM after one aggregation cycle.',
+                'Send traffic, then check APM. Metrics buffer for up to 30 seconds and are aggregated once a minute, so allow about two minutes for the first data point.',
+              ]}
+            />
+          </DocSection>
+
+          <DocSection id="download" title="Download the SDK">
+            <p className="text-sm leading-6 text-slate-600">
+              The SDK is a single file with no build step and no package to install. Drop it into your
+              project next to your application code, then initialize it. Both files are plain source you
+              can read before running.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a
+                href={sdkPyUrl}
+                download
+                className="rounded bg-slate-950 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800"
+              >
+                Download pingbeat_sdk.py
+              </a>
+              <a
+                href={sdkJsUrl}
+                download
+                className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:border-slate-400"
+              >
+                Download pingbeat_sdk.js
+              </a>
+            </div>
+            <h3 className="mt-7 text-base font-bold text-slate-950">Python (Django, FastAPI, Flask)</h3>
+            <CodeBlock code={downloadPyBlock} />
+            <h3 className="mt-6 text-base font-bold text-slate-950">Node (Express)</h3>
+            <CodeBlock code={downloadJsBlock} />
+            <DefinitionTable
+              rows={[
+                ['pingbeat_sdk.py', 'Buffers metrics in memory, flushes on a timer, and ships Django, FastAPI, and Flask integrations.'],
+                ['pingbeat_sdk.js', 'Same client for Node, with an Express middleware.'],
+                ['Overhead', 'One timestamp per request and a background POST every 30 seconds. Nothing in your request path waits on PingBEAT.'],
+                ['On failure', 'A rejected key or unreachable ingest URL is logged as a warning. Metrics are dropped, never retried into your request path.'],
               ]}
             />
           </DocSection>
@@ -789,7 +853,10 @@ function ApmSdkDocs() {
 
           <DocSection id="frameworks" title="Framework Setup">
             <p className="text-sm leading-6 text-slate-600">
-              Drop the single-file SDK (<code>pingbeat_sdk.py</code> or <code>pingbeat_sdk.js</code>) into your project, initialize it with your API key, and configure the framework integration as shown in the code panel.
+              <a href="#download" className="font-semibold text-emerald-700 underline">Download</a>{' '}
+              the single-file SDK (<code>pingbeat_sdk.py</code> or <code>pingbeat_sdk.js</code>) into your
+              project, initialize it with your API key, and configure the framework integration as shown in
+              the code panel.
             </p>
             <h3 className="mt-6 text-base font-bold text-slate-950">Supported frameworks</h3>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-600">
@@ -805,9 +872,10 @@ function ApmSdkDocs() {
           <DocSection id="verify" title="Verify Integration">
             <OrderedList
               items={[
-                'Send a manual cURL request to the ingest URL.',
-                'Confirm the API returns status accepted and queued_metrics greater than zero.',
+                'Send a manual cURL request to the ingest URL using the cURL example.',
+                'Confirm the response is {"status": "accepted"} with queued_metrics greater than zero. A status of "duplicate" means that exact payload was already accepted in the last 5 minutes - change the timestamp and retry.',
                 'Trigger real traffic in your application.',
+                'Wait about two minutes: the SDK buffers for up to 30 seconds and the server aggregates once a minute.',
                 'Open the PingBEAT APM dashboard and select the application.',
               ]}
             />
@@ -816,11 +884,15 @@ function ApmSdkDocs() {
           <DocSection id="troubleshooting" title="Troubleshooting">
             <DefinitionTable
               rows={[
-                ['No data appears', 'Confirm the ingest URL is reachable and the Celery aggregation task has run.'],
-                ['Invalid API key', 'Check that the key starts with pb_ and belongs to the selected application.'],
-                ['Slow user responses', 'Send metrics in a background task or batcher so app responses do not wait on PingBEAT.'],
-                ['Too much noise', 'Skip health, static, admin, and polling endpoints.'],
-                ['Large traffic volume', 'Batch metrics and keep each request at or below 1000 metrics.'],
+                ['No data appears', 'Allow about two minutes. The SDK buffers for up to 30 seconds and metrics are aggregated into the dashboard once a minute.'],
+                ['Still no data', 'Check your application log for lines starting with [pingbeat] or pingbeat:. The SDK logs a warning when a key is rejected or the ingest URL is unreachable.'],
+                ['Invalid API key', 'Check that the key starts with pb_ and belongs to the selected application. Rotating a key in the dashboard invalidates the old one immediately.'],
+                ['Response "duplicate"', 'An identical payload for the same application was accepted within the last 5 minutes and was treated as a retry. Real traffic always differs by timestamp.'],
+                ['HTTP 429', 'You are sending more than 60 ingest requests per minute per key. Raise flush_interval or lower sample_rate - batch size is not the limit, request count is.'],
+                ['Slow user responses', 'The SDK flushes on a background thread and never blocks a response. If you call capture() yourself, do not flush() inline.'],
+                ['Too much noise', 'Pass excluded_paths to init() to skip health, static, admin, and polling endpoints.'],
+                ['Error counts look short', 'Error and Apdex figures read raw metrics, which are retained for 7 days. Request counts and latency come from summaries, retained for 90 days. The API reports the window it actually covered in window_hours.'],
+                ['Large traffic volume', 'Keep each request at or below 1000 metrics and let the SDK batch.'],
               ]}
             />
           </DocSection>
@@ -886,6 +958,14 @@ function ApiEndpointTable({ rows }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+function CodeBlock({ code }) {
+  return (
+    <pre className="mt-3 overflow-x-auto rounded border border-slate-200 bg-slate-950 p-4 text-xs leading-5 text-slate-100">
+      <code>{code}</code>
+    </pre>
   )
 }
 

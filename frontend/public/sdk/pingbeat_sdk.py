@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import atexit
 import logging
+import os
 import random
 import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
+
+DEFAULT_INGEST_URL = "https://api.pingbeat.in/api/apm/ingest/"
 
 try:
     import requests as _requests
@@ -72,6 +75,7 @@ class PingBeatClient:
         status_code: int,
         response_time_ms: float,
         timestamp: Optional[str] = None,
+        error_message: Optional[str] = None,
     ) -> None:
         if not self.api_key:
             return
@@ -86,6 +90,8 @@ class PingBeatClient:
             "response_time_ms": round(response_time_ms, 2),
             "timestamp": timestamp or datetime.now(timezone.utc).isoformat(),
         }
+        if error_message:
+            metric["error_message"] = str(error_message)[:2000]
 
         should_flush = False
         with self._lock:
@@ -121,13 +127,37 @@ class PingBeatClient:
                 self.ingest_url,
                 json={"api_key": self.api_key, "metrics": metrics},
                 timeout=self.timeout,
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    # The ingest API accepts the key in either place; sending
+                    # the header as well matches the documented ApiKeyAuth
+                    # scheme and keeps the key out of proxy body logs.
+                    "X-API-Key": self.api_key,
+                },
             )
+            if resp.status_code == 429:
+                # Back off for the window the server reports rather than
+                # hammering it on the next tick.
+                window = resp.headers.get("X-RateLimit-Window", "60")
+                logger.warning(
+                    "pingbeat: ingest rate limit hit, %d metrics dropped "
+                    "(window %ss) - raise flush_interval or lower sample_rate",
+                    len(metrics), window,
+                )
+            elif not resp.ok:
+                # A bad API key is the single most common setup mistake, and
+                # staying silent about it is why "no data in the dashboard" was
+                # so hard to diagnose. Warn unconditionally, not just in debug.
+                logger.warning(
+                    "pingbeat: ingest rejected %d metrics with HTTP %s: %s",
+                    len(metrics), resp.status_code, resp.text[:300],
+                )
+            elif self.debug:
+                logger.debug("pingbeat: ingest accepted %d metrics", len(metrics))
+        except Exception as exc:
+            logger.warning("pingbeat: flush to %s failed: %s", self.ingest_url, exc)
             if self.debug:
-                logger.debug("pingbeat: ingest responded %s", resp.status_code)
-        except Exception:
-            if self.debug:
-                logger.debug("pingbeat: flush failed (network error)", exc_info=True)
+                logger.debug("pingbeat: flush traceback", exc_info=True)
 
     def _schedule_flush(self) -> None:
         self._timer = threading.Timer(self.flush_interval, self._timer_tick)
@@ -142,8 +172,8 @@ class PingBeatClient:
 _client: Optional[PingBeatClient] = None
 
 def init(
-    api_key: str,
-    ingest_url: str,
+    api_key: Optional[str] = None,
+    ingest_url: Optional[str] = None,
     *,
     flush_interval: float = 30,
     max_batch_size: int = 500,
@@ -153,6 +183,23 @@ def init(
     debug: bool = False,
 ) -> PingBeatClient:
     global _client
+    # Fall back to the environment so the documented env-var-only setup
+    # (PINGBEAT_APM_API_KEY / PINGBEAT_APM_INGEST_URL) works with a bare
+    # init() call.
+    api_key = api_key or os.environ.get("PINGBEAT_APM_API_KEY", "")
+    ingest_url = (
+        ingest_url
+        or os.environ.get("PINGBEAT_APM_INGEST_URL")
+        or DEFAULT_INGEST_URL
+    )
+    timeout = float(os.environ.get("PINGBEAT_APM_TIMEOUT_SECONDS", timeout))
+
+    if not api_key:
+        logger.warning(
+            "pingbeat: no API key given to init() and PINGBEAT_APM_API_KEY is "
+            "unset - metrics will not be sent"
+        )
+
     _client = PingBeatClient(
         api_key=api_key,
         ingest_url=ingest_url,
@@ -175,9 +222,12 @@ def capture(
     status_code: int = 200,
     response_time_ms: float = 0.0,
     timestamp: Optional[str] = None,
+    error_message: Optional[str] = None,
 ) -> None:
     if _client is not None:
-        _client.capture(endpoint, method, status_code, response_time_ms, timestamp)
+        _client.capture(
+            endpoint, method, status_code, response_time_ms, timestamp, error_message
+        )
 
 def flush() -> None:
     if _client is not None:
@@ -251,6 +301,7 @@ def pingbeat_flask_init(app: Any) -> None:
     @app.before_request
     def _pb_before() -> None:
         g._pingbeat_start = time.perf_counter()
+        g._pingbeat_recorded = False
 
     @app.after_request
     def _pb_after(response: Any) -> Any:
@@ -260,6 +311,7 @@ def pingbeat_flask_init(app: Any) -> None:
             return response
 
         if client.is_excluded(request.path):
+            g._pingbeat_recorded = True
             return response
 
         elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -269,4 +321,26 @@ def pingbeat_flask_init(app: Any) -> None:
             status_code=response.status_code,
             response_time_ms=elapsed_ms,
         )
+        g._pingbeat_recorded = True
         return response
+
+    @app.teardown_request
+    def _pb_teardown(exc: Optional[BaseException]) -> None:
+        # after_request never runs when the view raises, which meant the 5xx
+        # responses users most need to see were the only ones missing from the
+        # dashboard. Record those here instead.
+        client = get_client()
+        start = getattr(g, "_pingbeat_start", None)
+        if client is None or start is None or getattr(g, "_pingbeat_recorded", False):
+            return
+        if client.is_excluded(request.path):
+            return
+
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        client.capture(
+            endpoint=request.path,
+            method=request.method,
+            status_code=500,
+            response_time_ms=elapsed_ms,
+            error_message=f"{type(exc).__name__}: {exc}" if exc else None,
+        )
