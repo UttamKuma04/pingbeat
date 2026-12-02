@@ -4,7 +4,6 @@ import { getIncidents, getMe, clearApiCache } from '../services/api'
 import BrandLogo from './BrandLogo'
 import Breadcrumb from './Breadcrumb'
 import GlobalSearch from './GlobalSearch'
-import TimeRangePicker from './TimeRangePicker'
 
 function Icon({ name, className = 'h-5 w-5' }) {
   const paths = {
@@ -36,7 +35,6 @@ function Navbar() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem('pinbeat_sidebar_collapsed') === 'true')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [timeRange, setTimeRange] = useState(() => localStorage.getItem('pinbeat_time_range') || '24h')
   const [incidents, setIncidents] = useState([])
   const userMenuRef = useRef(null)
   const navigate = useNavigate()
@@ -65,10 +63,6 @@ function Navbar() {
   useEffect(() => {
     localStorage.setItem('pinbeat_sidebar_collapsed', String(isCollapsed))
   }, [isCollapsed])
-
-  useEffect(() => {
-    localStorage.setItem('pinbeat_time_range', timeRange)
-  }, [timeRange])
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -231,7 +225,6 @@ function Navbar() {
             <div className="hidden w-full max-w-sm sm:block">
               <GlobalSearch />
             </div>
-            <TimeRangePicker value={timeRange} onChange={setTimeRange} />
             <Link
               to="/incidents"
               className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-sm hover:text-slate-950"

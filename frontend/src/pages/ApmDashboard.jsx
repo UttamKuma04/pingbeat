@@ -288,7 +288,11 @@ function ApmDashboard() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs text-slate-500">Last activity {app.last_seen ? new Date(app.last_seen).toLocaleDateString() : 'unknown'}</p>
+                      <p className="text-xs text-slate-500">
+                        {/* Date alone was useless here: a metric from two minutes
+                            ago and one from this morning both render as today. */}
+                        Last activity {app.last_seen ? new Date(app.last_seen).toLocaleString() : 'no metrics yet'}
+                      </p>
                       <code className="mt-1 block truncate rounded-md bg-slate-950 px-2 py-1 text-xs text-slate-100">
                         {maskApiKey(app.api_key)}
                       </code>
