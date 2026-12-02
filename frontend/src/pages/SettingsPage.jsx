@@ -7,7 +7,6 @@ function SettingsPage() {
   const [me, setMe] = useState(null)
   const [apps, setApps] = useState([])
   const [preferences, setPreferences] = useState(() => ({
-    timeRange: localStorage.getItem('pinbeat_pref_time_range') || '24h',
     dashboardView: localStorage.getItem('pinbeat_pref_dashboard_view') || 'list',
     notifications: localStorage.getItem('pinbeat_pref_notifications') !== 'false',
     refreshInterval: localStorage.getItem('pinbeat_pref_refresh_interval') || '30',
@@ -53,7 +52,6 @@ function SettingsPage() {
 
         <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
           <MetricCard label="APM Applications" value={apps.length} tone="blue" />
-          <MetricCard label="Default Range" value={preferences.timeRange} tone="emerald" />
           <MetricCard label="Refresh" value={`${preferences.refreshInterval}s`} tone="amber" />
         </div>
 
@@ -79,15 +77,6 @@ function SettingsPage() {
           <section className="glass-card p-6">
             <h2 className="mb-5 text-lg font-bold text-slate-950">Preferences</h2>
             <div className="space-y-4">
-              <Preference label="Default time range">
-                <select value={preferences.timeRange} onChange={(event) => updatePreference('timeRange', event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-                  <option value="1h">Last 1h</option>
-                  <option value="6h">Last 6h</option>
-                  <option value="24h">Last 24h</option>
-                  <option value="7d">Last 7d</option>
-                  <option value="30d">Last 30d</option>
-                </select>
-              </Preference>
               <Preference label="Default dashboard view">
                 <select value={preferences.dashboardView} onChange={(event) => updatePreference('dashboardView', event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
                   <option value="list">List</option>

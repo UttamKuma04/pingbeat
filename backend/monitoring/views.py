@@ -694,7 +694,8 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Application.objects.filter(user=self.request.user).annotate(
-            metrics_count=Count('api_metrics')
+            metrics_count=Count('api_metrics'),
+            last_seen=Max('api_metrics__timestamp'),
         )
 
     def list(self, request, *args, **kwargs):

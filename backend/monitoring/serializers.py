@@ -157,14 +157,24 @@ class MaintenanceWindowSerializer(serializers.ModelSerializer):
 
 class ApplicationSerializer(serializers.ModelSerializer):
     metrics_count = serializers.SerializerMethodField()
+    last_seen = serializers.SerializerMethodField()
 
     class Meta:
         model = Application
-        fields = ('id', 'name', 'environment', 'api_key', 'created_at', 'metrics_count')
-        read_only_fields = ('id', 'api_key', 'created_at', 'metrics_count')
+        fields = ('id', 'name', 'environment', 'api_key', 'created_at', 'metrics_count', 'last_seen')
+        read_only_fields = ('id', 'api_key', 'created_at', 'metrics_count', 'last_seen')
 
     def get_metrics_count(self, obj):
         return getattr(obj, 'metrics_count', 0)
+
+    def get_last_seen(self, obj):
+        # The dashboard renders this as "Last activity"; it read a field that
+        # was never serialized, so every application showed "unknown". Comes
+        # from the annotation in ApplicationViewSet.get_queryset(); the
+        # fallback keeps a non-annotated instance (e.g. the create response)
+        # from raising.
+        last_seen = getattr(obj, 'last_seen', None)
+        return last_seen.isoformat() if last_seen else None
 
 
 class ApiMetricIngestItemSerializer(serializers.Serializer):
