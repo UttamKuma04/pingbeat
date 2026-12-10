@@ -43,7 +43,7 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 
 | | Check | Result |
 |---|---|---|
-| ✅ | JS on the home page < 120 KB gzipped | **81.5 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. The five inlined brand marks account for ~4.3 KB of that. |
+| ✅ | JS on the home page < 120 KB gzipped | **82.1 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. The five inlined brand marks account for ~4.3 KB of that. |
 | ✅ | Fonts < 100 KB total | **69 KB** of woff2 across three files, and the latin-ext file only downloads if a page needs it. |
 | ✅ | Meaningful HTML without JavaScript | `curl / \| grep "<h1"` now returns the real headline. The built body was previously `<div id="root"></div>` and nothing else. |
 | ✅ | AA contrast | 48 foreground/background pairs across both themes, gated by `npm run check:contrast`. |
@@ -51,6 +51,36 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 | ✅ | Reduced motion | `prefers-reduced-motion: reduce` disables every animation and pins `.bar-rise`, `.line-draw` and `.settle` to their end states so nothing is left mid-transform. `.marquee-track` is stopped outright rather than run at 0.01ms, which would otherwise snap the track to -50% and hide the first half of the logos. The MonitorTable's live row-flip also checks the media query and does not start. Verified with `--force-prefers-reduced-motion`. |
 | ⚠️ | Lighthouse ≥ 95 / 100 / ≥ 95 / 100 | **Not run.** Lighthouse is not installed and `npm i -g lighthouse` plus a scripted run was more dependency than this warranted without asking. The budgets it would measure (JS weight, font weight, contrast, landmarks, meta) are each verified above by other means, but the score itself is unverified. |
 | ⚠️ | axe-core: 0 violations | **Not run** — same reason. The hand-written probe above covers the structural rules axe would check on these pages, but it is not axe. |
+
+---
+
+## A note on card accents
+
+Cards were all one surface with one grey tag, which read as a single block
+repeated down the page. They now carry an accent — a tag colour, a corner
+wash, a top hairline and a small generated figure.
+
+The accent is **not** decorative. Each card takes the data colour its subject
+already uses elsewhere in the product: SSL cards are violet because SSL series
+are violet, APM cards are blue because latency series are blue, uptime cards
+are green. So the variety is semantic, and the palette rule in §2.4 of the
+brief ("data colors carry meaning") gets stronger rather than weaker.
+
+**Nothing is ever tinted with `--down`.** A red card on a page about uptime
+reads as an outage, whichever way it was meant. `check-contrast.mjs` asserts
+the five accents clear 4.5:1 as tag text in both themes, and the card probe
+asserts no card carries the down colour.
+
+The entry stagger deliberately does **not** use IntersectionObserver. The
+scroll-gated version could not be shown to fire (observers created at mount
+never recomputed once the grid was scrolled to), and "the same fade-up
+scroll-reveal on every element" is itself on the brief's list of tells — it is
+what the old `Reveal` component did to four pages. Staggering on mount puts the
+effect where it is actually seen: the first viewport on load, and the toolkit
+cards each time you switch tabs, since switching remounts them. Cards further
+down have finished before you reach them, which costs nothing and cannot
+silently fail. Hover carries interaction the rest of the time, and needs no
+JavaScript.
 
 ---
 

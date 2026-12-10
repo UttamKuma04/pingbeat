@@ -75,6 +75,17 @@ const PAIRS = [
   ['down', 'bg-2', 4.5, 'down text on card'],
   ['ssl', 'bg-2', 4.5, 'ssl series label on card'],
 
+  // Card accent tags. These are real text (REDUCE MTTR, PREVENT OUTAGES) in
+  // the accent colour, sitting on an 8% wash of the same colour over bg-2 —
+  // visually indistinguishable from bg-2, so bg-2 is the honest comparison.
+  // `info` appears twice on purpose: 3:1 is enough for the chart stroke, but
+  // once it labels a card it has to clear 4.5:1 like any other text.
+  ['brand-400', 'bg-2', 4.5, 'accent tag — brand'],
+  ['up', 'bg-2', 4.5, 'accent tag — uptime'],
+  ['info', 'bg-2', 4.5, 'accent tag — APM'],
+  ['ssl', 'bg-2', 4.5, 'accent tag — SSL'],
+  ['degraded', 'bg-2', 4.5, 'accent tag — incidents'],
+
   // Chart strokes and status dots: non-text, 3:1.
   ['info', 'bg-2', 3.0, 'APM series stroke (non-text)'],
   ['info', 'bg-0', 3.0, 'APM series stroke on page (non-text)'],

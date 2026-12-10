@@ -41,6 +41,19 @@
   --info: #3b82f6; /* APM / latency series */
   --ssl: #a78bfa; /* certificate series only */
 
+  /*
+   * RGB triplets for the colors that get used at partial alpha (card accent
+   * washes, tinted borders). `rgb(var(--x-rgb) / 0.08)` works everywhere;
+   * color-mix() would be tidier but is newer than the browsers this has to
+   * clear, and nothing here has been tested outside Chrome.
+   */
+  --brand-500-rgb: 16 185 129;
+  --up-rgb: 34 197 94;
+  --degraded-rgb: 245 165 36;
+  --down-rgb: 239 68 68;
+  --info-rgb: 59 130 246;
+  --ssl-rgb: 167 139 250;
+
   /* ── Focus ──────────────────────────────────────────────────────────── */
   --ring: #34d399;
 
@@ -85,6 +98,13 @@
   --down: #b91c1c;
   --info: #1d4ed8;
   --ssl: #6d28d9;
+
+  --brand-500-rgb: 4 120 87;
+  --up-rgb: 21 128 61;
+  --degraded-rgb: 180 83 9;
+  --down-rgb: 185 28 28;
+  --info-rgb: 29 78 216;
+  --ssl-rgb: 109 40 217;
 
   /* Must be redefined, not inherited: the dark theme's #34d399 ring only
    * manages 1.92:1 against a white card, so focus would be effectively

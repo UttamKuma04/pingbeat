@@ -47,6 +47,7 @@ export const TOOLKIT = {
     Monitor: {
       cards: [
         {
+          accent: 'up',
           tag: 'Detect faster',
           title: 'Uptime checks',
           body: 'HTTP(S) on GET, POST, PUT, DELETE or HEAD, with custom headers and body. Assert on status code, a keyword in the response, or a response-time ceiling.',
@@ -54,6 +55,7 @@ export const TOOLKIT = {
           cta: 'Explore uptime',
         },
         {
+          accent: 'ssl',
           tag: 'Prevent outages',
           title: 'SSL tracking',
           body: 'Every check records certificate expiry, issuer and days remaining, so an expiring cert is a warning rather than an incident.',
@@ -65,6 +67,7 @@ export const TOOLKIT = {
     Diagnose: {
       cards: [
         {
+          accent: 'info',
           tag: 'Reduce MTTR',
           title: 'APM',
           body: 'An SDK on your app reports every request. PingBEAT aggregates per endpoint: p95, p99, error rate, requests per minute and Apdex.',
@@ -72,6 +75,7 @@ export const TOOLKIT = {
           cta: 'Explore APM',
         },
         {
+          accent: 'degraded',
           tag: 'Learn from it',
           title: 'Incident history',
           body: 'Status transitions open and close incidents on their own, with start time, duration and the error that caused them.',
@@ -83,6 +87,7 @@ export const TOOLKIT = {
     Communicate: {
       cards: [
         {
+          accent: 'brand',
           tag: 'Build trust',
           title: 'Status pages',
           body: 'Publish a page per audience, choosing which monitors appear. Public or private, with 90-day history and live incidents.',
@@ -90,6 +95,7 @@ export const TOOLKIT = {
           cta: 'See status pages',
         },
         {
+          accent: 'up',
           tag: 'Show it off',
           title: 'SVG uptime badges',
           body: 'A badge endpoint renders 30-day uptime for any monitor published on a public page. Drop it into a README.',
@@ -101,6 +107,7 @@ export const TOOLKIT = {
     Integrate: {
       cards: [
         {
+          accent: 'degraded',
           tag: 'Route alerts',
           title: 'Alerting',
           body: 'Each monitor picks its own channel: email, a Slack webhook, a Discord webhook, or an endpoint of your own.',
@@ -108,6 +115,7 @@ export const TOOLKIT = {
           cta: 'See alerting',
         },
         {
+          accent: 'info',
           tag: 'Instrument',
           title: 'APM SDK',
           body: 'Middleware for Django, FastAPI, Flask and Express. Batches metrics and posts them to your own ingest endpoint with an application key.',
@@ -189,16 +197,19 @@ export const COMPARE = {
   ],
   benefits: [
     {
+      accent: 'info',
       icon: 'database',
       title: 'Data ownership',
       body: 'Monitor definitions, check results, incidents and APM metrics are tables in a database you administer.',
     },
     {
+      accent: 'brand',
       icon: 'server',
       title: 'Predictable cost',
       body: 'The cost of monitoring is the cost of the server it runs on. Adding a monitor does not change the bill.',
     },
     {
+      accent: 'ssl',
       icon: 'code',
       title: 'Full control',
       body: 'Intervals, timeouts, assertions, retention and alert routing are all configuration, not plan features.',
@@ -256,11 +267,11 @@ export const VALUE_BAND = {
   lines: ['Your servers.', 'Your uptime.'],
   sub: 'One compose file, one database, and every check result it has ever recorded.',
   tiles: [
-    { icon: 'clock', name: '30-second tick', body: 'Per-monitor intervals, dispatched by Celery Beat' },
-    { icon: 'lock', name: 'SSL tracking', body: 'Expiry, issuer and days remaining on every check' },
-    { icon: 'pulse', name: 'APM', body: 'p95, p99, error rate and Apdex per endpoint' },
-    { icon: 'clock', name: 'Incident history', body: 'Opened and resolved automatically, with duration' },
-    { icon: 'globe', name: 'Status pages', body: 'Public or private, with 90-day history' },
-    { icon: 'badge', name: 'SVG badges', body: '30-day uptime for any README' },
+    { accent: 'up', icon: 'clock', name: '30-second tick', body: 'Per-monitor intervals, dispatched by Celery Beat' },
+    { accent: 'ssl', icon: 'lock', name: 'SSL tracking', body: 'Expiry, issuer and days remaining on every check' },
+    { accent: 'info', icon: 'pulse', name: 'APM', body: 'p95, p99, error rate and Apdex per endpoint' },
+    { accent: 'degraded', icon: 'clock', name: 'Incident history', body: 'Opened and resolved automatically, with duration' },
+    { accent: 'brand', icon: 'globe', name: 'Status pages', body: 'Public or private, with 90-day history' },
+    { accent: 'up', icon: 'badge', name: 'SVG badges', body: '30-day uptime for any README' },
   ],
 }
