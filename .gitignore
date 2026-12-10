@@ -30,3 +30,7 @@ backend/celerybeat-schedule*
 .agents/
 graphify-out/
 codebase_context/
+# Reference captures. extract.json (measured values) is committed; the
+# screenshots are a third party's page, including commissioned artwork, so
+# they stay local. Regenerate with scripts/extract-reference.mjs.
+docs/ui-rebuild/reference/*.png

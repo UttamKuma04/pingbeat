@@ -13,7 +13,7 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 | | Check | Evidence |
 |---|---|---|
 | ✅ | No gradient blobs, glows, glassmorphism or purple/indigo | `slow-shift-emerald` / `slow-shift-amber` keyframes deleted; `.glass-card`'s `backdrop-blur-xl` replaced with a 1px border; the gradient-clipped headline spans on `/` and `/compare` removed. `grep -rn 'gradient-to\|backdrop-blur\|indigo-\|purple-[0-9]' src/pages` returns nothing outside the header's scrolled-state blur. |
-| ✅ | No radius above 12px; cards use 1px borders, not shadows | The Tailwind `borderRadius` scale is capped — `rounded-3xl` resolves to 12px. The only `boxShadow` in the theme is `menu`, used by the mega menu. |
+| ⚠️ | ~~No radius above 12px~~; cards use 1px borders, not shadows | **Deliberately changed.** Cards are now 16px, matching the measured reference (which runs 32px on its largest surfaces). The scale still collapses `xl`/`2xl`/`3xl` onto that one value, so a stray `rounded-3xl` cannot reintroduce the bubble look. Buttons are pills. Cards gained `shadow-card` — wide, soft and downward, as measured — not the tight drop shadow the brief rules out. |
 | ✅ | No Inter; Geist plus a mono font with a clear hierarchy | Self-hosted Geist Variable + Geist Mono Variable. Nine-step type scale (`display-xl` → `eyebrow`) in `tailwind.config.js`. |
 | ✅ | Every major section shows real PingBEAT UI, not abstract art | Eight coded mocks. The only generated artwork is the resource-card marks, which are deterministic bar figures in the data palette. |
 | ✅ | No 3-card "icon + Fast / Secure / Reliable" grids | The old 9-card capability grid is gone. The closest survivor is the three benefit rows in §S5, each with a specific sentence. |
@@ -43,14 +43,37 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 
 | | Check | Result |
 |---|---|---|
-| ✅ | JS on the home page < 120 KB gzipped | **82.1 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. The five inlined brand marks account for ~4.3 KB of that. |
+| ✅ | JS on the home page < 120 KB gzipped | **83.1 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. The five inlined brand marks account for ~4.3 KB of that. |
 | ✅ | Fonts < 100 KB total | **69 KB** of woff2 across three files, and the latin-ext file only downloads if a page needs it. |
 | ✅ | Meaningful HTML without JavaScript | `curl / \| grep "<h1"` now returns the real headline. The built body was previously `<div id="root"></div>` and nothing else. |
-| ✅ | AA contrast | 48 foreground/background pairs across both themes, gated by `npm run check:contrast`. |
-| ✅ | Accessibility audit | 17/17 structural checks pass: one `h1`, no skipped heading levels, all four landmarks, skip link, tabs with roving tabindex and full ARIA, mega-menu triggers with `aria-expanded`, descriptive `aria-label` on every mock, no control without an accessible name, no focusable control inside an `aria-hidden` subtree, and each technology in the stack strip announced exactly once despite the duplicated marquee pass. |
+| ✅ | AA contrast | 58 foreground/background pairs across both themes, gated by `npm run check:contrast` — including the cream ground, which is a second surface rather than a tint and so needs the same coverage as the dark one. |
+| ✅ | Accessibility audit | 16/16 structural checks pass after the reference pass: one `h1`, no skipped heading levels, all four landmarks, skip link, tabs with roving tabindex and full ARIA, mega-menu triggers with `aria-expanded`, descriptive `aria-label` on every mock, no control without an accessible name, no focusable control inside an `aria-hidden` subtree, and each technology in the stack strip announced exactly once despite the duplicated marquee pass. |
 | ✅ | Reduced motion | `prefers-reduced-motion: reduce` disables every animation and pins `.bar-rise`, `.line-draw` and `.settle` to their end states so nothing is left mid-transform. `.marquee-track` is stopped outright rather than run at 0.01ms, which would otherwise snap the track to -50% and hide the first half of the logos. The MonitorTable's live row-flip also checks the media query and does not start. Verified with `--force-prefers-reduced-motion`. |
 | ⚠️ | Lighthouse ≥ 95 / 100 / ≥ 95 / 100 | **Not run.** Lighthouse is not installed and `npm i -g lighthouse` plus a scripted run was more dependency than this warranted without asking. The budgets it would measure (JS weight, font weight, contrast, landmarks, meta) are each verified above by other means, but the score itself is unverified. |
 | ⚠️ | axe-core: 0 violations | **Not run** — same reason. The hand-written probe above covers the structural rules axe would check on these pages, but it is not axe. |
+
+---
+
+## A note on the reference pass
+
+Sher asked for the reference's design system to be replicated directly, which
+overrides §1.3 of the brief ("never mistakable for a New Relic page"). The
+measured findings and exactly what was and was not adopted are in
+[REFERENCE.md](REFERENCE.md).
+
+Short version — **taken** (structure): cream ↔ near-black section alternation,
+pill buttons, 16px card radius, notch tabs, the split toolkit card (mock left,
+cream panel right, mono outcome tags, pill CTA), checkered divider stripes,
+warm cream-at-alpha muted text instead of a cold grey, tighter display
+line-height and heavier negative tracking.
+
+**Not taken** (identity): `#1CE783`, Mona Sans, the commissioned illustrations,
+the wordmark. The green is one token — `--brand-500` in `src/styles/tokens.css`
+— so making it literal is a one-line change.
+
+The data palette rule survives intact: nothing is tinted with `--down`, because
+a red card on a page about uptime reads as an outage regardless of which
+reference it came from.
 
 ---
 

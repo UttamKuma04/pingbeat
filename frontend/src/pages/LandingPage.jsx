@@ -31,6 +31,7 @@ import {
   StatusPagePreview,
   UptimeBars,
 } from '../components/mocks'
+import ToolkitCard, { SectionDivider } from '../components/marketing/ToolkitCard'
 import { CTA } from '../data/nav'
 import { STACK_MARK_PATHS } from '../data/stackMarks'
 import {
@@ -158,22 +159,26 @@ function StackStrip() {
 
 /* ── S3 ────────────────────────────────────────────────────────────────── */
 
+const PANEL_MOCKS = {
+  Monitor: <MonitorTable compact />,
+  Diagnose: <EndpointBreakdown />,
+  Communicate: <StatusPagePreview />,
+  Integrate: <AlertRouting />,
+}
+
 const TAB_MOCKS = {
   Monitor: (
     <div className="space-y-4">
-      <MonitorTable />
       <SSLCard />
     </div>
   ),
   Diagnose: (
     <div className="space-y-4">
-      <EndpointBreakdown />
       <IncidentTimeline />
     </div>
   ),
   Communicate: (
     <div className="space-y-4">
-      <StatusPagePreview />
       <div className="rounded-lg border border-line bg-surface-2 p-4">
         <p className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-ink-2">
           README badge
@@ -192,7 +197,6 @@ const TAB_MOCKS = {
   ),
   Integrate: (
     <div className="space-y-4">
-      <AlertRouting />
       <CodeBlock
         filename="pingbeat_sdk"
         lang="shell"
@@ -208,26 +212,39 @@ function Toolkit() {
   return (
     <Section id="toolkit" alt eyebrow={TOOLKIT.eyebrow} heading={TOOLKIT.heading}>
       <Tabs tabs={Object.keys(TOOLKIT.tabs)}>
-        {(tab) => (
-          <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-            <CardGrid className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-              {TOOLKIT.tabs[tab].cards.map((card, i) => (
-                <Card
-                  key={card.title}
-                  accent={card.accent}
-                  seed={i + 1}
-                  tag={card.tag}
-                  title={card.title}
-                  interactive
-                  footer={<ArrowLink to={card.to}>{card.cta}</ArrowLink>}
-                >
-                  {card.body}
-                </Card>
-              ))}
-            </CardGrid>
-            <div className="min-w-0 lg:col-span-7">{TAB_MOCKS[tab]}</div>
-          </div>
-        )}
+        {(tab) => {
+          const panel = TOOLKIT.panels[tab]
+          return (
+            <div className="space-y-6">
+              <ToolkitCard
+                title={panel.title}
+                tags={panel.tags}
+                lead={panel.lead}
+                body={panel.body}
+                cta={panel.cta}
+                mock={PANEL_MOCKS[tab]}
+              />
+              <div className="grid gap-4 lg:grid-cols-3">
+                <div className="min-w-0 lg:col-span-1">{TAB_MOCKS[tab]}</div>
+                <CardGrid className="grid min-w-0 gap-4 sm:grid-cols-2 lg:col-span-2">
+                {TOOLKIT.tabs[tab].cards.map((card, i) => (
+                  <Card
+                    key={card.title}
+                    accent={card.accent}
+                    seed={i + 1}
+                    tag={card.tag}
+                    title={card.title}
+                    interactive
+                    footer={<ArrowLink to={card.to}>{card.cta}</ArrowLink>}
+                  >
+                    {card.body}
+                  </Card>
+                ))}
+                </CardGrid>
+              </div>
+            </div>
+          )
+        }}
       </Tabs>
     </Section>
   )
@@ -306,7 +323,7 @@ function SelfHostedCompare() {
         {COMPARE.benefits.map((benefit, i) => (
           <div
             key={benefit.title}
-            className="card-accent rounded-md border border-line bg-surface-2 p-5"
+            className="card-accent rounded-lg border border-line bg-surface-2 p-5"
             style={{ '--accent-rgb': ACCENTS[benefit.accent].rgb }}
           >
             <div className="flex items-start justify-between gap-4">
@@ -427,25 +444,25 @@ function ResourceMark({ index }) {
 
 function Resources() {
   return (
-    <Section alt eyebrow="Resources" heading="Where to go next.">
+    <Section cream eyebrow="Resources" heading="Where to go next.">
       <CardGrid className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {RESOURCES.map((resource, i) => {
           const inner = (
             <>
-              <div className="overflow-hidden rounded-md border border-line bg-surface-1 p-3">
+              <div className="overflow-hidden rounded-md border border-on-cream/10 bg-on-cream/[0.04] p-3">
                 <ResourceMark index={i} />
               </div>
               <div className="mt-4 flex flex-1 flex-col items-start">
-                <Tag>{resource.kind}</Tag>
-                <h3 className="mt-3 text-sm font-semibold leading-snug text-ink-0">
+                <Tag className="border-on-cream/25 text-on-cream-2">{resource.kind}</Tag>
+                <h3 className="mt-3 text-sm font-semibold leading-snug text-on-cream">
                   {resource.title}
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-ink-2">{resource.body}</p>
+                <p className="mt-2 text-xs leading-relaxed text-on-cream-2">{resource.body}</p>
               </div>
             </>
           )
           const className =
-            'card-accent group flex flex-col rounded-md border border-line bg-surface-2 p-4 hover:border-line-strong'
+            'card-accent group flex flex-col rounded-lg border border-on-cream/10 bg-cream-2/50 p-4 hover:border-on-cream/25'
           const style = { '--accent-rgb': ACCENTS[RESOURCE_ACCENTS[i]].rgb }
 
           return resource.href ? (
@@ -599,6 +616,7 @@ export default function LandingPage() {
       <main id="main" className="flex-1">
         <Hero />
         <StackStrip />
+        <SectionDivider accent="brand" />
         <Toolkit />
 
         <div>
@@ -609,7 +627,9 @@ export default function LandingPage() {
 
         <SelfHostedCompare />
         <Architecture />
+        <SectionDivider accent="info" />
         <Resources />
+        <SectionDivider accent="brand" />
         <ValueBand />
       </main>
 

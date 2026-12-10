@@ -41,8 +41,40 @@ export const STACK = {
 /* S3 — platform toolkit tabs */
 
 export const TOOLKIT = {
-  eyebrow: 'Platform',
+  eyebrow: 'Complete monitoring toolkit',
   heading: 'One place to watch, diagnose and communicate.',
+  // `panel` drives the split card: tags, a bold lead-in and the CTA that sits
+  // on the cream half. `cards` still feeds the supporting list beneath it.
+  panels: {
+    Monitor: {
+      title: 'Uptime',
+      tags: ['Detect faster', 'Prevent outages', 'Own your history'],
+      lead: 'Evidence, not a green light.',
+      body: 'Every check is a row in your own Postgres — status code, response time, certificate expiry — kept for as long as you choose.',
+      cta: { label: 'Explore uptime', to: '/#uptime' },
+    },
+    Diagnose: {
+      title: 'APM',
+      tags: ['Reduce MTTR', 'Rank by p95', 'Learn from it'],
+      lead: 'Find the endpoint that got slow.',
+      body: 'One record per request, rolled up per minute into p95, p99, error rate and Apdex, with every incident timed from detection to resolution.',
+      cta: { label: 'Explore APM', to: '/#apm' },
+    },
+    Communicate: {
+      title: 'Status pages',
+      tags: ['Build trust', 'Public or private', 'Embed anywhere'],
+      lead: 'A page users check before they open a ticket.',
+      body: 'Pick which monitors appear, publish, and drop an SVG uptime badge into any README.',
+      cta: { label: 'See status pages', to: '/#status-pages' },
+    },
+    Integrate: {
+      title: 'Alerting',
+      tags: ['Route alerts', 'Per-monitor rules', 'Instrument'],
+      lead: 'The right people, the channel they already watch.',
+      body: 'Email, Slack, Discord or your own webhook, chosen per monitor — plus an SDK for Django, FastAPI, Flask and Express.',
+      cta: { label: 'Read the SDK docs', to: '/apm/doc' },
+    },
+  },
   tabs: {
     Monitor: {
       cards: [

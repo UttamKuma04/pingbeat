@@ -93,6 +93,15 @@ const PAIRS = [
 
   ['ring', 'bg-0', 3.0, 'focus ring on page'],
   ['ring', 'bg-2', 3.0, 'focus ring on card'],
+
+  // Cream is a second ground, not a tint, so it needs the same coverage as
+  // the dark one: whole sections and the right half of every toolkit card
+  // sit on it.
+  ['on-cream', 'cream', 4.5, 'heading on cream'],
+  ['on-cream-2', 'cream', 4.5, 'body on cream'],
+  ['on-cream', 'cream-2', 4.5, 'heading on cream pressed'],
+  ['on-cream-2', 'cream-2', 4.5, 'body on cream pressed'],
+  ['cream', 'on-cream', 4.5, 'label on the dark pill over cream'],
 ]
 
 // The primary button is emerald fill with near-black text, so it is checked
