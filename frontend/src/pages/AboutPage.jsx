@@ -1,4 +1,6 @@
 import React from 'react'
+import SiteHeader from '../components/marketing/SiteHeader'
+import SiteFooter from '../components/marketing/SiteFooter'
 import { Link } from 'react-router-dom'
 import BrandLogo from '../components/BrandLogo'
 import SeoHead from '../components/SeoHead'
@@ -7,9 +9,9 @@ import Reveal from '../components/Reveal'
 function SectionHeader({ eyebrow, title, subtitle, centered = false }) {
   return (
     <Reveal className={`mb-12 ${centered ? 'text-center' : ''}`}>
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 mb-3">{eyebrow}</p>
-      <h2 className={`text-3xl md:text-4xl font-extrabold tracking-tight text-slate-950 mb-4 ${centered ? 'mx-auto max-w-3xl' : 'max-w-3xl'}`}>{title}</h2>
-      {subtitle && <p className={`text-slate-600 leading-relaxed text-lg ${centered ? 'mx-auto max-w-2xl' : 'max-w-2xl'}`}>{subtitle}</p>}
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-400 mb-3">{eyebrow}</p>
+      <h2 className={`text-3xl md:text-4xl font-extrabold tracking-tight text-ink-0 mb-4 ${centered ? 'mx-auto max-w-3xl' : 'max-w-3xl'}`}>{title}</h2>
+      {subtitle && <p className={`text-ink-1 leading-relaxed text-lg ${centered ? 'mx-auto max-w-2xl' : 'max-w-2xl'}`}>{subtitle}</p>}
     </Reveal>
   )
 }
@@ -40,30 +42,30 @@ const timeline = [
 const designPrinciples = [
   {
     word: 'Fast',
-    color: 'text-emerald-600',
-    border: 'border-emerald-200',
-    bg: 'bg-emerald-50',
+    color: 'text-brand-400',
+    border: 'border-brand-600/40',
+    bg: 'bg-brand-950/40',
     desc: 'The dashboard is built for scanning, not reading. Status badges, latency numbers, and incident counts are visible at a glance. Filtering and search narrow to the signal you need without leaving the page.',
   },
   {
     word: 'Traceable',
-    color: 'text-cyan-600',
-    border: 'border-cyan-200',
-    bg: 'bg-cyan-50',
+    color: 'text-info',
+    border: 'border-info/40',
+    bg: 'bg-info/10',
     desc: 'Every outage is backed by check logs with timestamps, status codes, response times, and error messages. Incident records carry the full context from open to resolve. Nothing relies on memory or manual entry.',
   },
   {
     word: 'Calm',
-    color: 'text-amber-600',
-    border: 'border-amber-200',
-    bg: 'bg-amber-50',
+    color: 'text-degraded',
+    border: 'border-degraded/40',
+    bg: 'bg-degraded/10',
     desc: 'Maintenance windows silence alerts during planned work. Status badges are clear and unambiguous. Filters reduce list noise. The goal is signal clarity — not alert maximalism.',
   },
   {
     word: 'Controlled',
-    color: 'text-slate-700',
-    border: 'border-slate-200',
-    bg: 'bg-slate-50',
+    color: 'text-ink-1',
+    border: 'border-line',
+    bg: 'bg-surface-1',
     desc: 'Self-hosted by default. Your monitor targets, alert configuration, check logs, and API keys stay in your infrastructure. You choose the database, the worker count, and the retention policy.',
   },
 ]
@@ -216,7 +218,7 @@ function AboutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen bg-surface-1 text-ink-0 selection:bg-brand-500 selection:text-ink-0">
       <SeoHead
         title="About PingBEAT — Self-Hosted Uptime Monitoring Platform"
         description="Understand why PingBEAT was built and explore our unified self-hosted features: uptime checks, SSL tracking, incident timeline logs, and APM SDK metrics."
@@ -226,42 +228,28 @@ function AboutPage() {
       />
 
       {/* ── Nav ── */}
-      <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-200 shadow-sm" role="navigation" aria-label="Main Navigation">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <BrandLogo to={isAuthenticated ? '/dashboard' : '/'} id="about-nav-logo" />
-          <div className="hidden md:flex items-center space-x-6 text-sm">
-            <Link to="/" id="about-nav-home" className="text-slate-600 hover:text-slate-900 transition-colors font-medium">Home</Link>
-            <a href="#capabilities" id="about-nav-capabilities" className="text-slate-600 hover:text-slate-900 transition-colors font-medium">Capabilities</a>
-            <a href="#faq" id="about-nav-faq" className="text-slate-600 hover:text-slate-900 transition-colors font-medium">FAQ</a>
-          </div>
-          {isAuthenticated ? (
-            <Link to="/dashboard" id="about-nav-btn-dashboard" className="shrink-0 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-all shadow-md">Dashboard</Link>
-          ) : (
-            <Link to="/login" id="about-nav-btn-signin" className="shrink-0 px-4 py-2 text-sm font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-all">Sign In</Link>
-          )}
-        </div>
-      </nav>
+      <SiteHeader />
 
       {/* ── Hero ── */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-line bg-surface-2">
         <div className="max-w-7xl mx-auto px-4 py-14 sm:px-6 sm:py-20">
           <Reveal>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 mb-4">About PingBEAT</p>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-950 leading-tight mb-6 max-w-4xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-400 mb-4">About PingBEAT</p>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-ink-0 leading-tight mb-6 max-w-4xl">
               Uptime monitoring built for operators who need evidence, not estimates.
             </h1>
-            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mb-8">
+            <p className="text-base sm:text-lg text-ink-1 leading-relaxed max-w-3xl mb-8">
               PingBEAT is a self-hosted monitoring platform that gives developers and infrastructure teams the tools to understand whether services are available, responsive, secure, and worth trusting — all from infrastructure they control.
             </p>
             <div className="flex flex-wrap gap-4">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-emerald-200 bg-emerald-50 text-sm font-semibold text-emerald-700">
-                <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>Self-hosted
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-brand-600/40 bg-brand-950/40 text-sm font-semibold text-brand-400">
+                <span className="w-2 h-2 bg-brand-500 rounded-full"></span>Self-hosted
               </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-cyan-200 bg-cyan-50 text-sm font-semibold text-cyan-700">
-                <span className="w-2 h-2 bg-cyan-500 rounded-full"></span>Evidence-first
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-info/40 bg-info/10 text-sm font-semibold text-info">
+                <span className="w-2 h-2 bg-info rounded-full"></span>Evidence-first
               </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-amber-200 bg-amber-50 text-sm font-semibold text-amber-700">
-                <span className="w-2 h-2 bg-amber-500 rounded-full"></span>No vendor lock-in
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-degraded/40 bg-degraded/10 text-sm font-semibold text-degraded">
+                <span className="w-2 h-2 bg-degraded rounded-full"></span>No vendor lock-in
               </div>
             </div>
           </Reveal>
@@ -279,19 +267,19 @@ function AboutPage() {
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {timeline.map((item, i) => (
-              <Reveal key={item.phase} delay={i * 80} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <Reveal key={item.phase} delay={i * 80} className="rounded-xl border border-line bg-surface-2 p-6">
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="flex h-8 w-16 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-xs font-extrabold text-emerald-700 uppercase tracking-wider">{item.phase}</span>
+                  <span className="flex h-8 w-16 items-center justify-center rounded-full border border-brand-600/40 bg-brand-950/40 text-xs font-extrabold text-brand-400 uppercase tracking-wider">{item.phase}</span>
                 </div>
-                <h3 className="font-bold text-slate-950 text-lg mb-2">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-600">{item.body}</p>
+                <h3 className="font-bold text-ink-0 text-lg mb-2">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-ink-1">{item.body}</p>
               </Reveal>
             ))}
           </div>
         </section>
 
         {/* ── Design principles ── */}
-        <section className="py-24 bg-white border-y border-slate-200">
+        <section className="py-24 bg-surface-2 border-y border-line">
           <div className="max-w-7xl mx-auto px-6">
             <SectionHeader
               eyebrow="Design Principles"
@@ -300,9 +288,9 @@ function AboutPage() {
             />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {designPrinciples.map((p, i) => (
-                <Reveal key={p.word} delay={i * 70} className={`rounded-xl border ${p.border} ${p.bg} p-6 shadow-sm`}>
+                <Reveal key={p.word} delay={i * 70} className={`rounded-xl border ${p.border} ${p.bg} p-6`}>
                   <p className={`text-4xl font-extrabold ${p.color} mb-3`}>{p.word}</p>
-                  <p className="text-sm leading-relaxed text-slate-700">{p.desc}</p>
+                  <p className="text-sm leading-relaxed text-ink-1">{p.desc}</p>
                 </Reveal>
               ))}
             </div>
@@ -318,15 +306,15 @@ function AboutPage() {
           />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {monitoringCapabilities.map((cat, i) => (
-              <Reveal key={cat.category} delay={i * 60} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <Reveal key={cat.category} delay={i * 60} className="rounded-xl border border-line bg-surface-2 p-6">
                 <div className="flex items-center gap-2 mb-4">
-                  <div className="w-2 h-6 bg-emerald-500 rounded-full"></div>
-                  <h3 className="font-bold text-slate-950">{cat.category}</h3>
+                  <div className="w-2 h-6 bg-brand-500 rounded-full"></div>
+                  <h3 className="font-bold text-ink-0">{cat.category}</h3>
                 </div>
                 <ul className="space-y-2">
                   {cat.items.map(item => (
-                    <li key={item} className="flex items-start gap-2 text-sm text-slate-600">
-                      <svg className="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
+                    <li key={item} className="flex items-start gap-2 text-sm text-ink-1">
+                      <svg className="w-3.5 h-3.5 text-brand-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
                       {item}
                     </li>
                   ))}
@@ -379,15 +367,15 @@ function AboutPage() {
                 },
               ].map((step, i) => (
                 <Reveal key={step.n} delay={i * 60} className="relative md:pl-16">
-                  <div className="absolute left-3.5 top-4 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-sm flex items-center justify-center hidden md:flex">
-                    <span className="text-[9px] font-bold text-white">{step.n}</span>
+                  <div className="absolute left-3.5 top-4 w-5 h-5 rounded-full bg-brand-500 border-2 border-white flex items-center justify-center hidden md:flex">
+                    <span className="text-[9px] font-bold text-ink-0">{step.n}</span>
                   </div>
-                  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="rounded-xl border border-line bg-surface-2 p-5">
                     <div className="flex items-center gap-3 mb-2">
-                      <span className="md:hidden flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">{step.n}</span>
-                      <h3 className="font-bold text-slate-950">{step.title}</h3>
+                      <span className="md:hidden flex h-6 w-6 items-center justify-center rounded-full bg-brand-950/40 border border-brand-600/40 text-xs font-bold text-brand-400">{step.n}</span>
+                      <h3 className="font-bold text-ink-0">{step.title}</h3>
                     </div>
-                    <p className="text-sm leading-relaxed text-slate-600">{step.body}</p>
+                    <p className="text-sm leading-relaxed text-ink-1">{step.body}</p>
                   </div>
                 </Reveal>
               ))}
@@ -396,7 +384,7 @@ function AboutPage() {
         </section>
 
         {/* ── Platform decisions ── */}
-        <section className="py-24 bg-slate-50 border-y border-slate-200">
+        <section className="py-24 bg-surface-1 border-y border-line">
           <div className="max-w-7xl mx-auto px-6">
             <SectionHeader
               eyebrow="Product Decisions"
@@ -404,8 +392,8 @@ function AboutPage() {
               subtitle="Scope decisions matter as much as feature decisions. PingBEAT is intentional about where it draws its boundaries."
             />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <Reveal className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
-                <h3 className="font-bold text-emerald-800 mb-4 flex items-center gap-2">
+              <Reveal className="rounded-xl border border-brand-600/40 bg-brand-950/40 p-6">
+                <h3 className="font-bold text-brand-400 mb-4 flex items-center gap-2">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg>
                   What PingBEAT does
                 </h3>
@@ -423,16 +411,16 @@ function AboutPage() {
                     'Exposes embeddable status badge endpoints',
                     'Supports multi-region probes via tagged workers',
                   ].map(item => (
-                    <li key={item} className="flex items-start gap-2.5 text-sm text-emerald-800">
-                      <svg className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
+                    <li key={item} className="flex items-start gap-2.5 text-sm text-brand-400">
+                      <svg className="w-4 h-4 text-brand-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7"/></svg>
                       {item}
                     </li>
                   ))}
                 </ul>
               </Reveal>
-              <Reveal delay={80} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="font-bold text-slate-700 mb-4 flex items-center gap-2">
-                  <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
+              <Reveal delay={80} className="rounded-xl border border-line bg-surface-2 p-6">
+                <h3 className="font-bold text-ink-1 mb-4 flex items-center gap-2">
+                  <svg className="w-5 h-5 text-ink-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12"/></svg>
                   Out of scope (by design)
                 </h3>
                 <ul className="space-y-3">
@@ -445,8 +433,8 @@ function AboutPage() {
                     ['Distributed tracing','Trace context propagation across microservices is outside the current scope.'],
                   ].map(([title, body]) => (
                     <li key={title} className="text-sm">
-                      <p className="font-semibold text-slate-700">{title}</p>
-                      <p className="text-slate-500 text-xs mt-0.5">{body}</p>
+                      <p className="font-semibold text-ink-1">{title}</p>
+                      <p className="text-ink-2 text-xs mt-0.5">{body}</p>
                     </li>
                   ))}
                 </ul>
@@ -495,14 +483,14 @@ function AboutPage() {
                 fields: 'name, environment, api_key, owner (FK), last_seen, metrics_count',
               },
             ].map((m, i) => (
-              <Reveal key={m.model} delay={i * 50} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <Reveal key={m.model} delay={i * 50} className="rounded-xl border border-line bg-surface-2 p-5">
                 <div className="grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4">
                   <div>
-                    <p className="font-mono text-sm font-bold text-emerald-700">{m.model}</p>
-                    <p className="text-xs text-slate-500 mt-1">{m.description}</p>
+                    <p className="font-mono text-sm font-bold text-brand-400">{m.model}</p>
+                    <p className="text-xs text-ink-2 mt-1">{m.description}</p>
                   </div>
-                  <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
-                    <p className="break-anywhere font-mono text-xs text-slate-600 leading-relaxed">{m.fields}</p>
+                  <div className="rounded-lg bg-surface-1 border border-line px-3 py-2">
+                    <p className="break-anywhere font-mono text-xs text-ink-1 leading-relaxed">{m.fields}</p>
                   </div>
                 </div>
               </Reveal>
@@ -511,7 +499,7 @@ function AboutPage() {
         </section>
 
         {/* ── FAQ ── */}
-        <section id="faq" className="py-24 bg-white border-y border-slate-200">
+        <section id="faq" className="py-24 bg-surface-2 border-y border-line">
           <div className="max-w-7xl mx-auto px-6">
             <SectionHeader
               eyebrow="FAQ"
@@ -520,9 +508,9 @@ function AboutPage() {
             />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {faq.map((item, i) => (
-                <Reveal key={item.q} delay={i * 50} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <h3 className="font-bold text-slate-950 mb-3">{item.q}</h3>
-                  <p className="text-sm leading-relaxed text-slate-600">{item.a}</p>
+                <Reveal key={item.q} delay={i * 50} className="rounded-xl border border-line bg-surface-2 p-6">
+                  <h3 className="font-bold text-ink-0 mb-3">{item.q}</h3>
+                  <p className="text-sm leading-relaxed text-ink-1">{item.a}</p>
                 </Reveal>
               ))}
             </div>
@@ -562,9 +550,9 @@ function AboutPage() {
                 body: 'SLA tracking, latency trends, and incident MTTR give teams the data to improve reliability over time — not just react to outages. PingBEAT treats measurement as an ongoing practice.',
               },
             ].map((item, i) => (
-              <Reveal key={item.title} delay={i * 60} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                <h3 className="font-bold text-slate-950 mb-3">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-slate-600">{item.body}</p>
+              <Reveal key={item.title} delay={i * 60} className="rounded-xl border border-line bg-surface-2 p-6">
+                <h3 className="font-bold text-ink-0 mb-3">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-ink-1">{item.body}</p>
               </Reveal>
             ))}
           </div>
@@ -573,72 +561,7 @@ function AboutPage() {
       </main>
 
       {/* ── Footer ── */}
-      <footer className="mt-auto border-t border-slate-200 bg-white pt-16 pb-12 font-sans">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 pb-12 border-b border-slate-200">
-            {/* Branding Column */}
-            <div className="col-span-2 md:col-span-1 space-y-4">
-              <div className="flex items-center gap-3">
-                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                <span className="text-lg font-bold text-slate-900 tracking-tight">PingBEAT</span>
-              </div>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                Self-hosted uptime monitoring, incident alerting, and application performance instrumentation.
-              </p>
-            </div>
-            
-            {/* Product Links */}
-            <div>
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-widest mb-4">Product</h4>
-              <ul className="space-y-2.5 text-sm">
-                <li><a href="/#features" className="text-slate-500 hover:text-emerald-600 transition-colors">Features</a></li>
-                <li><a href="/#how-it-works" className="text-slate-500 hover:text-emerald-600 transition-colors">How It Works</a></li>
-                <li><a href="/#observability" className="text-slate-500 hover:text-emerald-600 transition-colors">Observability</a></li>
-                <li><a href="/#compare" className="text-slate-500 hover:text-emerald-600 transition-colors">Compare Features</a></li>
-              </ul>
-            </div>
-
-            {/* Compare Links */}
-            <div>
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-widest mb-4">Compare</h4>
-              <ul className="space-y-2.5 text-sm">
-                <li><Link to="/compare/pingbeat-vs-uptimerobot" className="text-slate-500 hover:text-emerald-600 transition-colors">vs UptimeRobot</Link></li>
-                <li><Link to="/compare/pingbeat-vs-pingdom" className="text-slate-500 hover:text-emerald-600 transition-colors">vs Pingdom</Link></li>
-                <li><Link to="/compare/pingbeat-vs-better-stack" className="text-slate-500 hover:text-emerald-600 transition-colors">vs Better Stack</Link></li>
-                <li><Link to="/compare/pingbeat-vs-datadog" className="text-slate-500 hover:text-emerald-600 transition-colors">vs Datadog</Link></li>
-                <li><Link to="/compare/pingbeat-vs-signoz" className="text-slate-500 hover:text-emerald-600 transition-colors">vs SigNoz</Link></li>
-                <li><Link to="/compare" className="text-slate-500 hover:text-emerald-600 transition-colors font-medium">All comparisons →</Link></li>
-              </ul>
-            </div>
-
-            {/* Resources Links */}
-            <div>
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-widest mb-4">Resources</h4>
-              <ul className="space-y-2.5 text-sm">
-                <li><Link to="/apm/doc" className="text-slate-500 hover:text-emerald-600 transition-colors">APM SDK Docs</Link></li>
-                <li><a href="/#features" className="text-slate-500 hover:text-emerald-600 transition-colors">Public Status Pages</a></li>
-              </ul>
-            </div>
-
-            {/* Account Links */}
-            <div>
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-widest mb-4">Account</h4>
-              <ul className="space-y-2.5 text-sm">
-                <li><Link to="/login" className="text-slate-500 hover:text-emerald-600 transition-colors">Sign In</Link></li>
-                <li><Link to="/register" className="text-slate-500 hover:text-emerald-600 transition-colors">Register Account</Link></li>
-                <li><Link to="/about" className="text-slate-500 hover:text-emerald-600 transition-colors">About Us</Link></li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-slate-400">&copy; {new Date().getFullYear()} PingBEAT. Open-source monitoring platform.</p>
-            <div className="flex gap-6 text-xs text-slate-400">
-              <span>Designed for reliability.</span>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

@@ -1,5 +1,8 @@
 # Phase 0 — Discovery
 
+> **Status:** the rebuild described here has shipped. QA results, the two
+> defects it turned up and the remaining gaps are in [QA.md](QA.md).
+
 Answers to §6.1 of [PLAN.md](PLAN.md), plus the verified feature list (§1.1), the
 AI-tells audit (§1.2) and the stack decision (§6.2).
 
