@@ -1,6 +1,6 @@
 # PingBEAT UI Rebuild: Implementation Plan
 
-> **Audience:** Claude (Claude Code) working in the PingBEAT repository.
+> **Audience:** whoever is implementing the rebuild in the PingBEAT repository.
 > **Goal:** Replace the current landing page and marketing UI of **pingbeat.in** with a dense, product-led, enterprise-observability look in the spirit of New Relic. Then roll the same design system into the app (auth, dashboard, public status pages).
 > **Owner:** Sher. Items marked **[VERIFY]** need the owner's confirmation before shipping. Never invent an answer for them.
 
@@ -536,18 +536,3 @@ Rule for this phase: **only the presentation layer changes.** API contracts, dat
 10. Copy approval: the hero headline and section headings in §5.
 
 ---
-
-## 12. Kickoff prompt for Claude Code
-
-Paste this into Claude Code from the PingBEAT repo root, with this file saved at `docs/ui-rebuild/PLAN.md`:
-
-```
-Read docs/ui-rebuild/PLAN.md fully. We are rebuilding PingBEAT's UI per that plan.
-Create branch ui/rebuild. Execute Phase 0 (Discovery) only: inspect the repo and the
-live site, take before-screenshots with Playwright, and write docs/ui-rebuild/DISCOVERY.md
-answering §6.1, listing AI-tells (§1.2), the verified feature list (§1.1), your stack
-recommendation (§6.2) with reasons, and every [VERIFY] question you could not answer
-from the code. Do not modify backend logic. Do not start Phase 1 until I answer the
-open questions. Then continue phase by phase, committing after each, and stop at the
-end of each phase to show me screenshots and the acceptance-criteria results.
-```
