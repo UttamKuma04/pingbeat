@@ -22,11 +22,16 @@
   --border-strong: #2c3a41;
 
   /* ── Text ───────────────────────────────────────────────────────────── */
-  --fg-0: #f2f5f4; /* headings */
-  --fg-1: #c4cdca; /* body */
-  --fg-2: #92a09b; /* muted, captions — lifted from the plan's #8A9893 to
-                      clear 4.5:1 on --bg-2; see scripts/check-contrast.mjs */
-  --fg-3: #6b7a74; /* axis labels, disabled — large/non-text use only */
+  /*
+   * Warm, not grey. The reference carries muted copy as its cream at ~67%
+   * alpha rather than a step from a neutral ramp, which is why its dark
+   * sections read warm instead of clinical. Same idea here, resolved to flat
+   * hex so the contrast gate can parse it.
+   */
+  --fg-0: #f4f5f1; /* headings */
+  --fg-1: #c9cdc5; /* body */
+  --fg-2: #969c92; /* muted, captions */
+  --fg-3: #6e756d; /* axis labels, disabled — large/non-text use only */
 
   /* ── Brand ──────────────────────────────────────────────────────────── */
   --brand-400: #34d399; /* text accents on dark, hover */
@@ -48,6 +53,7 @@
    * clear, and nothing here has been tested outside Chrome.
    */
   --brand-500-rgb: 16 185 129;
+  --cream-rgb: 241 240 228;
   --up-rgb: 34 197 94;
   --degraded-rgb: 245 165 36;
   --down-rgb: 239 68 68;
@@ -57,13 +63,32 @@
   /* ── Focus ──────────────────────────────────────────────────────────── */
   --ring: #34d399;
 
-  /* ── Radii — nothing above 12px, per the design direction ───────────── */
-  --r-sm: 4px; /* tags, inputs */
-  --r-md: 6px; /* buttons, cards */
-  --r-lg: 10px; /* large panels, product mocks */
+  /* ── Cream ────────────────────────────────────────────────────────────
+   * A second ground, not a tint of the first. Whole sections sit on it, and
+   * so does the right half of a toolkit card. The alternation between this
+   * and --bg-0 is what gives the page its rhythm.
+   */
+  --cream: #f1f0e4;
+  --cream-2: #e7e5d6; /* pressed/secondary fills on cream */
+  --on-cream: #080f11; /* near-black, never pure black */
+  --on-cream-2: #4a514e; /* muted copy on cream */
 
-  /* ── The one allowed shadow: floating menus only ────────────────────── */
+  /* ── Radii ────────────────────────────────────────────────────────────
+   * Cards moved to 16px to match the reference. Still capped well below the
+   * 32px it uses on its largest surfaces: at PingBEAT's card sizes that
+   * reads as a bubble rather than a panel.
+   */
+  --r-sm: 4px; /* tags, inputs */
+  --r-md: 8px; /* buttons, small panels */
+  --r-lg: 16px; /* cards, product mocks */
+  --r-pill: 9999px; /* CTAs and carousel controls */
+
+  /* ── Shadows ──────────────────────────────────────────────────────────
+   * The reference lifts cards with a wide, soft, downward shadow rather than
+   * the tight drop shadow the brief rules out.
+   */
   --shadow-menu: 0 16px 48px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 24px 24px -16px rgb(29 37 44 / 0.26);
 
   /* ── Motion ─────────────────────────────────────────────────────────── */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -100,6 +125,7 @@
   --ssl: #6d28d9;
 
   --brand-500-rgb: 4 120 87;
+  --cream-rgb: 241 240 228;
   --up-rgb: 21 128 61;
   --degraded-rgb: 180 83 9;
   --down-rgb: 185 28 28;

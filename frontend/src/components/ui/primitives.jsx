@@ -16,18 +16,32 @@ export const cx = (...parts) => parts.filter(Boolean).join(' ')
  * Button
  * ────────────────────────────────────────────────────────────────────────── */
 
+/*
+ * Pills, as measured on the reference: primary is a saturated green fill with
+ * near-black text; secondary is a low-alpha wash of the foreground colour on
+ * the same shape, rather than an outline.
+ *
+ * `onCream` variants exist because whole sections sit on --cream, where the
+ * dark-surface versions would be invisible.
+ */
 const BUTTON_VARIANTS = {
   // Near-black label on emerald rather than white: white-on-emerald-600 is
   // 3.2:1, which fails AA for a button label at this size.
-  primary: 'bg-brand-600 text-[#04130d] font-semibold hover:bg-brand-500 border border-transparent',
-  secondary: 'border border-line-strong text-ink-0 hover:bg-surface-3 hover:border-ink-3',
+  primary: 'bg-brand-500 text-[#04130d] font-medium hover:bg-brand-400 border border-transparent',
+  secondary: 'border border-transparent bg-ink-0/10 text-ink-0 hover:bg-ink-0/20',
+  outline: 'border border-line-strong text-ink-0 hover:bg-surface-3 hover:border-ink-3',
   ghost: 'border border-transparent text-ink-1 hover:text-ink-0 hover:bg-surface-2',
+  onCream: 'bg-on-cream text-cream font-medium hover:bg-on-cream/85 border border-transparent',
+  onCreamSoft:
+    'border border-on-cream/15 bg-on-cream/[0.06] text-on-cream hover:bg-on-cream/[0.14] hover:border-on-cream/30',
 }
 
+// Generous horizontal padding, which is what makes a pill read as a pill
+// rather than a rounded rectangle.
 const BUTTON_SIZES = {
-  sm: 'h-8 px-3 text-sm',
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-6 text-base',
+  sm: 'h-9 px-4 text-sm',
+  md: 'h-11 px-6 text-sm',
+  lg: 'h-14 px-8 text-base',
 }
 
 /**
@@ -44,7 +58,7 @@ export function Button({
   ...rest
 }) {
   const classes = cx(
-    'inline-flex items-center justify-center gap-2 rounded-md whitespace-nowrap',
+    'inline-flex items-center justify-center gap-2 rounded-pill whitespace-nowrap',
     'transition-colors duration-[var(--t-hover)] ease-out',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     'disabled:opacity-40 disabled:pointer-events-none',
@@ -116,11 +130,18 @@ export function ArrowLink({ to, href, children, className }) {
  * Labels
  * ────────────────────────────────────────────────────────────────────────── */
 
-/** Mono uppercase category label, optionally led by a live status dot. */
-export function Eyebrow({ children, dot, className }) {
+/**
+ * Mono uppercase category label. `dot` leads with a live status dot; `square`
+ * leads with a small filled square, the marker the reference uses on every
+ * section eyebrow.
+ */
+export function Eyebrow({ children, dot, square = false, className }) {
   return (
     <p className={cx('flex items-center gap-2 font-mono text-eyebrow uppercase text-ink-2', className)}>
       {dot && <StatusDot status={dot} pulse />}
+      {!dot && square && (
+        <span className="h-2 w-2 shrink-0 bg-brand-500" aria-hidden="true" />
+      )}
       {children}
     </p>
   )
@@ -283,7 +304,7 @@ export function Card({
   return (
     <div
       className={cx(
-        'flex flex-col overflow-hidden rounded-md border border-line bg-surface-2 p-5',
+        'flex flex-col overflow-hidden rounded-lg border border-line bg-surface-2 p-5',
         a && 'card-accent',
         interactive && 'hover:border-line-strong hover:bg-surface-3',
         !a && 'transition-colors duration-[var(--t-hover)] ease-out',
@@ -318,6 +339,7 @@ export function Card({
 export function Section({
   id,
   alt = false,
+  cream = false,
   eyebrow,
   heading,
   lead,
@@ -331,19 +353,42 @@ export function Section({
       id={id}
       className={cx(
         'py-16 lg:py-section',
-        alt && 'bg-surface-1',
-        bordered && alt && 'border-y border-line',
+        // Cream is a second ground rather than a tint — the whole section
+        // flips, text included, which is what gives the page its rhythm.
+        cream && 'bg-cream text-on-cream',
+        !cream && alt && 'bg-surface-1',
+        !cream && bordered && alt && 'border-y border-line',
         className
       )}
     >
       <div className="mx-auto w-full max-w-container px-6 lg:px-8">
         {(eyebrow || heading || lead) && (
           <div className={cx('mb-10 lg:mb-14', headerClassName)}>
-            {eyebrow && <Eyebrow className="mb-4">{eyebrow}</Eyebrow>}
-            {heading && (
-              <h2 className="max-w-3xl text-display-lg text-balance text-ink-0">{heading}</h2>
+            {eyebrow && (
+              <Eyebrow className={cx('mb-4', cream && 'text-on-cream-2')} square>
+                {eyebrow}
+              </Eyebrow>
             )}
-            {lead && <p className="mt-4 max-w-2xl text-body-lg text-ink-1">{lead}</p>}
+            {heading && (
+              <h2
+                className={cx(
+                  'max-w-3xl text-display-lg text-balance',
+                  cream ? 'text-on-cream' : 'text-ink-0'
+                )}
+              >
+                {heading}
+              </h2>
+            )}
+            {lead && (
+              <p
+                className={cx(
+                  'mt-4 max-w-2xl text-body-lg',
+                  cream ? 'text-on-cream-2' : 'text-ink-1'
+                )}
+              >
+                {lead}
+              </p>
+            )}
           </div>
         )}
         {children}
@@ -376,11 +421,16 @@ export function Tabs({ tabs, children, className }) {
 
   return (
     <div className={className}>
+      {/*
+        Notch tabs. The bar is a lighter strip; the active tab is a panel-
+        coloured pill with rounded top corners that sits proud of it, so the
+        pair reads as a folder tab rather than an underline.
+      */}
       <div
         role="tablist"
         aria-label="Platform capabilities"
         onKeyDown={onKeyDown}
-        className="flex gap-1 overflow-x-auto border-b border-line"
+        className="flex gap-1 overflow-x-auto rounded-t-lg bg-surface-2/60 px-1 pt-1"
       >
         {tabs.map((tab, i) => {
           const selected = i === active
@@ -397,12 +447,11 @@ export function Tabs({ tabs, children, className }) {
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(i)}
               className={cx(
-                'relative shrink-0 px-4 py-3 text-sm font-medium -mb-px',
+                'relative shrink-0 rounded-t-lg px-5 py-3.5 text-sm font-medium',
                 'transition-colors duration-[var(--t-hover)]',
-                'border-b-2',
                 selected
-                  ? 'border-brand-500 text-ink-0'
-                  : 'border-transparent text-ink-2 hover:text-ink-1'
+                  ? 'bg-surface-0 text-ink-0'
+                  : 'text-ink-2 hover:bg-surface-2 hover:text-ink-1'
               )}
             >
               {tab}
@@ -419,7 +468,10 @@ export function Tabs({ tabs, children, className }) {
           aria-labelledby={`${baseId}-tab-${i}`}
           hidden={i !== active}
           tabIndex={0}
-          className={cx('pt-8 focus-visible:outline-none', i === active && 'animate-tab-in')}
+          className={cx(
+            'rounded-b-lg bg-surface-0 p-6 focus-visible:outline-none lg:p-8',
+            i === active && 'animate-tab-in'
+          )}
         >
           {i === active && children(tab, i)}
         </div>

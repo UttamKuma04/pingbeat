@@ -43,6 +43,17 @@ export default {
         ssl: token('ssl'),
         ring: token('ring'),
 
+        // Second ground. Whole sections and the right half of toolkit cards
+        // sit on this, alternating with surface-0 to give the page its rhythm.
+        cream: {
+          DEFAULT: token('cream'),
+          2: token('cream-2'),
+        },
+        'on-cream': {
+          DEFAULT: token('on-cream'),
+          2: token('on-cream-2'),
+        },
+
         // ── Legacy ramp, kept so the not-yet-reskinned app pages compile ──
         // The base 50-950 steps are the app's custom slate ramp. The
         // 150/250/350/450/550/650/750/850 half-steps are interpolated between
@@ -81,33 +92,39 @@ export default {
 
       fontSize: {
         // [size, { lineHeight, letterSpacing, fontWeight }]
-        'display-xl': ['clamp(2.75rem, 6vw, 5rem)', { lineHeight: '1', letterSpacing: '-0.03em', fontWeight: '700' }],
-        'display-lg': ['clamp(2.25rem, 4.5vw, 3.5rem)', { lineHeight: '1.05', letterSpacing: '-0.02em', fontWeight: '700' }],
-        'display-md': ['clamp(1.75rem, 3vw, 2rem)', { lineHeight: '1.15', letterSpacing: '-0.015em', fontWeight: '600' }],
+        // Line-height below 1 and heavy negative tracking: the reference runs
+        // its hero at 0.8 (3rem on 3.75rem), and that stacked, condensed
+        // setting is most of what makes the headline read the way it does.
+        'display-xl': ['clamp(2.75rem, 6vw, 5rem)', { lineHeight: '0.92', letterSpacing: '-0.035em', fontWeight: '700' }],
+        'display-lg': ['clamp(2.25rem, 4.5vw, 3.5rem)', { lineHeight: '0.98', letterSpacing: '-0.03em', fontWeight: '700' }],
+        'display-md': ['clamp(1.75rem, 3vw, 2.125rem)', { lineHeight: '1.08', letterSpacing: '-0.025em', fontWeight: '650' }],
         heading: ['1.25rem', { lineHeight: '1.3', letterSpacing: '-0.01em', fontWeight: '600' }],
         'body-lg': ['1.125rem', { lineHeight: '1.55' }],
         eyebrow: ['0.75rem', { lineHeight: '1', letterSpacing: '0.12em', fontWeight: '500' }],
         metric: ['clamp(1.75rem, 3vw, 2.5rem)', { lineHeight: '1', letterSpacing: '-0.02em', fontWeight: '600' }],
       },
 
-      // Capped at 12px on purpose. Oversized radii are one of the clearest
-      // tells of a template, so the scale makes them unreachable rather than
-      // relying on everyone remembering not to type rounded-3xl.
+      // Cards sit at 16px to match the reference. The scale still collapses
+      // xl/2xl/3xl onto that one value rather than letting them climb, so a
+      // stray rounded-3xl cannot reintroduce the bubble look.
       borderRadius: {
         none: '0',
-        sm: 'var(--r-sm)',
+        sm: 'var(--r-sm)', // 4px — tags, inputs
         DEFAULT: 'var(--r-sm)',
-        md: 'var(--r-md)',
-        lg: 'var(--r-md)',
+        md: 'var(--r-md)', // 8px — small panels
+        lg: 'var(--r-lg)', // 16px — cards, matching the reference
         xl: 'var(--r-lg)',
-        '2xl': '12px',
-        '3xl': '12px',
-        full: '9999px', // status dots and avatars still need to be circles
+        '2xl': 'var(--r-lg)',
+        '3xl': 'var(--r-lg)',
+        pill: 'var(--r-pill)',
+        full: '9999px',
       },
 
       boxShadow: {
-        // The only shadow in the system: floating mega menus and dropdowns.
         menu: 'var(--shadow-menu)',
+        // Wide, soft and downward, the way the reference lifts a card —
+        // not the tight drop shadow the brief rules out.
+        card: 'var(--shadow-card)',
         none: 'none',
       },
 
