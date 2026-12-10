@@ -146,6 +146,89 @@ nav {
   animation: line-draw 900ms var(--ease) both;
 }
 
+/* ──────────────────────────────────────────────────────────────────────────
+ * Accented cards.
+ *
+ * Each card carries `--accent-rgb`, set from the data colour its subject
+ * actually uses in the product: SSL cards are violet because SSL series are
+ * violet, APM cards are blue because latency series are blue. The variety is
+ * semantic, not decorative — which is why none of them is ever red or amber
+ * just to look different on a page about uptime.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+.card-accent {
+  --accent-rgb: var(--brand-500-rgb);
+  position: relative;
+  isolation: isolate;
+  transition: transform var(--t-menu) var(--ease), border-color var(--t-hover) var(--ease),
+    background-color var(--t-hover) var(--ease);
+}
+
+/* Corner wash. Behind the content (z-index -1) so text contrast is unaffected. */
+.card-accent::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    130% 100% at 100% 0%,
+    rgb(var(--accent-rgb) / 0.1),
+    transparent 62%
+  );
+  opacity: 0.45;
+  transition: opacity var(--t-menu) var(--ease);
+}
+
+/* Top hairline, brightest at the left and fading out. */
+.card-accent::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  border-radius: inherit;
+  background: linear-gradient(to right, rgb(var(--accent-rgb) / 0.75), transparent 72%);
+  opacity: 0.55;
+  transition: opacity var(--t-menu) var(--ease);
+}
+
+.card-accent:hover,
+.card-accent:focus-within {
+  transform: translateY(-2px);
+}
+
+.card-accent:hover::before,
+.card-accent:focus-within::before {
+  opacity: 1;
+}
+
+.card-accent:hover::after,
+.card-accent:focus-within::after {
+  opacity: 1;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Staggered card entry — once, per grid, on first scroll into view.
+ * Not the old per-element fade-up: it runs on card grids only, the offset is
+ * 10px rather than 24px, and each grid fires once rather than every block on
+ * the page doing the same thing independently.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-in {
+  animation: card-in 420ms var(--ease) both;
+}
+
 /* Stack marks scroll right to left. The track holds the list twice, so
  * translating it exactly -50% lands on an identical frame and the loop has no
  * seam. Duration is set per-instance from the item count, so adding a logo
@@ -219,6 +302,19 @@ nav {
    * copy is aria-hidden, so a static strip still reads correctly. */
   .marquee-track {
     animation: none !important;
+    transform: none !important;
+  }
+
+  /* Cards appear in place; the accent wash still responds to hover, since
+   * that is a colour change rather than motion. */
+  .card-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .card-accent:hover,
+  .card-accent:focus-within {
     transform: none !important;
   }
 }

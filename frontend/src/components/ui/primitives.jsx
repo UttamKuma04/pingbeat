@@ -126,23 +126,98 @@ export function Eyebrow({ children, dot, className }) {
   )
 }
 
+/**
+ * Accent palette for cards.
+ *
+ * Each entry is the data colour its subject already uses elsewhere in the
+ * product, so a violet card means SSL and a blue card means latency. Nothing
+ * is tinted purely to break up the page — on a monitoring site a red or amber
+ * card reads as an incident, so neither is used decoratively.
+ */
+export const ACCENTS = {
+  brand: { rgb: 'var(--brand-500-rgb)', text: 'text-brand-400', border: 'border-brand-600/40' },
+  up: { rgb: 'var(--up-rgb)', text: 'text-up', border: 'border-up/40' },
+  info: { rgb: 'var(--info-rgb)', text: 'text-info', border: 'border-info/40' },
+  ssl: { rgb: 'var(--ssl-rgb)', text: 'text-ssl', border: 'border-ssl/40' },
+  degraded: { rgb: 'var(--degraded-rgb)', text: 'text-degraded', border: 'border-degraded/40' },
+}
+
 /** Small bordered mono label — card outcome tags like REDUCE MTTR. */
-export function Tag({ children, tone = 'default', className }) {
+export function Tag({ children, tone = 'default', accent, className }) {
   const tones = {
     default: 'border-line-strong text-ink-2',
     brand: 'border-brand-600/50 text-brand-400 bg-brand-950/40',
   }
+  const a = accent && ACCENTS[accent]
   return (
     <span
       className={cx(
         'inline-flex items-center rounded-sm border px-2 py-1',
         'font-mono text-[0.6875rem] uppercase tracking-[0.1em] leading-none',
-        tones[tone],
+        a ? cx(a.border, a.text) : tones[tone],
         className
       )}
+      style={a ? { backgroundColor: `rgb(${a.rgb} / 0.08)` } : undefined}
     >
       {children}
     </span>
+  )
+}
+
+/**
+ * Small generated figure that sits in a card's corner. Deterministic from the
+ * seed, drawn in the card's accent — consistent geometric system rather than
+ * stock art, and different per card so a grid does not read as one block.
+ */
+export function CardMark({ accent = 'brand', seed = 0, className }) {
+  const rgb = ACCENTS[accent]?.rgb ?? ACCENTS.brand.rgb
+  const bars = Array.from({ length: 7 }, (_, i) => 6 + ((i * 5 + seed * 11) % 18))
+  return (
+    <svg viewBox="0 0 54 24" className={cx('h-6 w-14', className)} aria-hidden="true">
+      {bars.map((h, i) => (
+        <rect
+          key={i}
+          x={i * 8}
+          y={24 - h}
+          width="4"
+          height={h}
+          rx="1"
+          fill={`rgb(${rgb} / ${0.3 + ((i + seed) % 4) * 0.2})`}
+        />
+      ))}
+    </svg>
+  )
+}
+
+/**
+ * Wrapper that staggers its children in.
+ *
+ * Deliberately not gated on IntersectionObserver. The scroll-triggered variant
+ * was both unverifiable here (observers created at mount never recomputed once
+ * the grid was scrolled to) and the wrong effect to want: "the same fade-up
+ * scroll-reveal on every element" is on the brief's list of tells, and it is
+ * what the old Reveal component did to four whole pages.
+ *
+ * Staggering on mount gives the effect where it is actually seen — the cards
+ * in the first viewport on load, and the toolkit cards each time you switch
+ * tabs, since switching remounts them. Cards further down have finished long
+ * before you reach them, which costs nothing and cannot silently fail.
+ *
+ * The hover state on .card-accent is what carries interaction the rest of the
+ * time, and that needs no JavaScript at all.
+ */
+export function CardGrid({ children, className, step = 70 }) {
+  return (
+    <div className={className}>
+      {React.Children.map(children, (child, i) =>
+        React.isValidElement(child)
+          ? React.cloneElement(child, {
+              className: cx(child.props.className, 'card-in'),
+              style: { ...child.props.style, animationDelay: `${i * step}ms` },
+            })
+          : child
+      )}
+    </div>
   )
 }
 
@@ -192,17 +267,43 @@ export function StatusLabel({ status = 'up', children, pulse = false, className 
  * Card
  * ────────────────────────────────────────────────────────────────────────── */
 
-export function Card({ tag, title, children, footer, interactive = false, className }) {
+export function Card({
+  tag,
+  title,
+  children,
+  footer,
+  accent,
+  mark = true,
+  seed = 0,
+  interactive = false,
+  className,
+  style,
+}) {
+  const a = accent && ACCENTS[accent]
   return (
     <div
       className={cx(
-        'flex flex-col rounded-md border border-line bg-surface-2 p-5',
-        'transition-colors duration-[var(--t-hover)] ease-out',
+        'flex flex-col overflow-hidden rounded-md border border-line bg-surface-2 p-5',
+        a && 'card-accent',
         interactive && 'hover:border-line-strong hover:bg-surface-3',
+        !a && 'transition-colors duration-[var(--t-hover)] ease-out',
         className
       )}
+      // Drives the corner wash and the top hairline in index.css.
+      style={a ? { '--accent-rgb': a.rgb, ...style } : style}
     >
-      {tag && <div className="mb-3">{typeof tag === 'string' ? <Tag>{tag}</Tag> : tag}</div>}
+      <div className="mb-3 flex items-start justify-between gap-4">
+        {tag ? (
+          typeof tag === 'string' ? (
+            <Tag accent={accent}>{tag}</Tag>
+          ) : (
+            tag
+          )
+        ) : (
+          <span />
+        )}
+        {a && mark && <CardMark accent={accent} seed={seed} className="-mr-1 -mt-1 shrink-0" />}
+      </div>
       {title && <h3 className="text-heading text-ink-0">{title}</h3>}
       {children && <div className="mt-2 text-sm leading-relaxed text-ink-1">{children}</div>}
       {footer && <div className="mt-4 pt-1">{footer}</div>}

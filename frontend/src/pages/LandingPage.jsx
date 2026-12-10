@@ -4,9 +4,12 @@ import SeoHead from '../components/SeoHead'
 import SiteHeader from '../components/marketing/SiteHeader'
 import SiteFooter from '../components/marketing/SiteFooter'
 import {
+  ACCENTS,
   ArrowLink,
   Button,
   Card,
+  CardGrid,
+  CardMark,
   CheckItem,
   CodeBlock,
   cx,
@@ -207,10 +210,12 @@ function Toolkit() {
       <Tabs tabs={Object.keys(TOOLKIT.tabs)}>
         {(tab) => (
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
-              {TOOLKIT.tabs[tab].cards.map((card) => (
+            <CardGrid className="flex min-w-0 flex-col gap-4 lg:col-span-5">
+              {TOOLKIT.tabs[tab].cards.map((card, i) => (
                 <Card
                   key={card.title}
+                  accent={card.accent}
+                  seed={i + 1}
                   tag={card.tag}
                   title={card.title}
                   interactive
@@ -219,7 +224,7 @@ function Toolkit() {
                   {card.body}
                 </Card>
               ))}
-            </div>
+            </CardGrid>
             <div className="min-w-0 lg:col-span-7">{TAB_MOCKS[tab]}</div>
           </div>
         )}
@@ -297,17 +302,25 @@ function SelfHostedCompare() {
         })}
       </div>
 
-      <div className="mt-10 grid gap-6 border-t border-line pt-10 md:grid-cols-3">
-        {COMPARE.benefits.map((benefit) => (
-          <div key={benefit.title} className="flex gap-4">
-            <Icon name={benefit.icon} className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
-            <div>
-              <h3 className="text-sm font-semibold text-ink-0">{benefit.title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{benefit.body}</p>
+      <CardGrid className="mt-10 grid gap-4 border-t border-line pt-10 md:grid-cols-3">
+        {COMPARE.benefits.map((benefit, i) => (
+          <div
+            key={benefit.title}
+            className="card-accent rounded-md border border-line bg-surface-2 p-5"
+            style={{ '--accent-rgb': ACCENTS[benefit.accent].rgb }}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <Icon
+                name={benefit.icon}
+                className={cx('h-5 w-5 shrink-0', ACCENTS[benefit.accent].text)}
+              />
+              <CardMark accent={benefit.accent} seed={i + 3} className="-mr-1 shrink-0" />
             </div>
+            <h3 className="mt-4 text-sm font-semibold text-ink-0">{benefit.title}</h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{benefit.body}</p>
           </div>
         ))}
-      </div>
+      </CardGrid>
     </Section>
   )
 }
@@ -377,13 +390,20 @@ function Architecture() {
 
 /* ── S7 ────────────────────────────────────────────────────────────────── */
 
+/*
+ * One accent per resource card, so the row reads as four distinct things
+ * rather than one block repeated. Mapped to the subject: the SDK docs take
+ * the APM blue, the install guide the brand green, the comparison the SSL
+ * violet, the repo a neutral amber.
+ */
+const RESOURCE_ACCENTS = ['info', 'brand', 'ssl', 'degraded']
+
 /**
- * Generated artwork per card: a small deterministic geometric mark in brand
- * and data colors. Consistent system, no stock imagery and no AI imagery.
+ * Generated artwork per card: a deterministic geometric mark in the card's
+ * accent. Consistent system, no stock imagery and no AI imagery.
  */
 function ResourceMark({ index }) {
-  const colors = ['var(--brand-500)', 'var(--info)', 'var(--degraded)', 'var(--ssl)']
-  const tone = colors[index % colors.length]
+  const rgb = ACCENTS[RESOURCE_ACCENTS[index % RESOURCE_ACCENTS.length]].rgb
   return (
     <svg viewBox="0 0 120 48" className="h-12 w-full" aria-hidden="true" preserveAspectRatio="none">
       {Array.from({ length: 12 }, (_, i) => {
@@ -397,8 +417,7 @@ function ResourceMark({ index }) {
             width="6"
             height={h}
             rx="1"
-            fill={tone}
-            opacity={0.25 + ((i + index) % 4) * 0.2}
+            fill={`rgb(${rgb} / ${0.3 + ((i + index) % 4) * 0.2})`}
           />
         )
       })}
@@ -409,7 +428,7 @@ function ResourceMark({ index }) {
 function Resources() {
   return (
     <Section alt eyebrow="Resources" heading="Where to go next.">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <CardGrid className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {RESOURCES.map((resource, i) => {
           const inner = (
             <>
@@ -426,19 +445,27 @@ function Resources() {
             </>
           )
           const className =
-            'group flex flex-col rounded-md border border-line bg-surface-2 p-4 transition-colors duration-[var(--t-hover)] hover:border-line-strong hover:bg-surface-3'
+            'card-accent group flex flex-col rounded-md border border-line bg-surface-2 p-4 hover:border-line-strong'
+          const style = { '--accent-rgb': ACCENTS[RESOURCE_ACCENTS[i]].rgb }
 
           return resource.href ? (
-            <a key={resource.title} href={resource.href} target="_blank" rel="noreferrer" className={className}>
+            <a
+              key={resource.title}
+              href={resource.href}
+              target="_blank"
+              rel="noreferrer"
+              className={className}
+              style={style}
+            >
               {inner}
             </a>
           ) : (
-            <Link key={resource.title} to={resource.to} className={className}>
+            <Link key={resource.title} to={resource.to} className={className} style={style}>
               {inner}
             </Link>
           )
         })}
-      </div>
+      </CardGrid>
     </Section>
   )
 }
@@ -470,15 +497,19 @@ function ValueBand() {
           </div>
         </div>
 
-        <div className="mt-14 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+        <CardGrid className="mt-14 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
           {VALUE_BAND.tiles.map((tile) => (
-            <div key={tile.name} className="bg-surface-1 p-5">
-              <Icon name={tile.icon} className="h-5 w-5 text-brand-400" />
+            <div
+              key={tile.name}
+              className="card-accent bg-surface-1 p-5"
+              style={{ '--accent-rgb': ACCENTS[tile.accent].rgb }}
+            >
+              <Icon name={tile.icon} className={cx('h-5 w-5', ACCENTS[tile.accent].text)} />
               <h3 className="mt-3 text-sm font-semibold text-ink-0">{tile.name}</h3>
               <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{tile.body}</p>
             </div>
           ))}
-        </div>
+        </CardGrid>
       </div>
     </section>
   )
