@@ -171,7 +171,7 @@ function CreateMonitor({ editMode = false }) {
 
   if (fetching) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="surface-light min-h-screen bg-slate-50">
         <Navbar />
         <div className="flex items-center justify-center h-[calc(100vh-64px)]">
           <svg className="animate-spin h-8 w-8 text-emerald-600" viewBox="0 0 24 24">
@@ -184,7 +184,7 @@ function CreateMonitor({ editMode = false }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="surface-light min-h-screen bg-slate-50">
       <Navbar />
 
       <main className="max-w-2xl mx-auto px-4 py-8 sm:py-12">

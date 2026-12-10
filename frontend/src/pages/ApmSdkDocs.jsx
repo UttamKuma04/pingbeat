@@ -668,7 +668,7 @@ function ApmSdkDocs() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="surface-light min-h-screen bg-white text-slate-900">
       <SeoHead
         title="APM SDK Integration Guide — PingBEAT"
         description="Learn how to instrument your Django, FastAPI, Flask, or Express backend applications with the PingBEAT APM SDK to collect latency, traffic volume, and error rates."
