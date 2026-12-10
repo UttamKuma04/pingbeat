@@ -48,11 +48,20 @@
       ]
     },
     {
-      "source": "/(robots.txt|sitemap.xml|favicon.svg|logo.svg|og-image.png)",
+      "source": "/(robots.txt|sitemap.xml|favicon.svg|logo.svg|logo-dark.svg|og-image.png)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     },
