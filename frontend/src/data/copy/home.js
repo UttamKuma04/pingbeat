@@ -25,14 +25,16 @@ export const HERO = {
  * one that is verifiable today: no public stats endpoint exists, and GitHub
  * numbers need sign-off. Tech names used descriptively, never as customers. */
 
+// `slug` selects the mark in src/data/stackMarks.js. Name and role are copy
+// and live here; the SVG geometry lives there.
 export const STACK = {
   eyebrow: 'Built on',
   items: [
-    { name: 'Django', role: 'REST API' },
-    { name: 'PostgreSQL', role: 'your data' },
-    { name: 'Redis', role: 'broker + cache' },
-    { name: 'Celery', role: 'check workers' },
-    { name: 'Docker', role: 'one compose file' },
+    { slug: 'django', name: 'Django', role: 'REST API' },
+    { slug: 'postgresql', name: 'PostgreSQL', role: 'your data' },
+    { slug: 'redis', name: 'Redis', role: 'broker + cache' },
+    { slug: 'celery', name: 'Celery', role: 'check workers' },
+    { slug: 'docker', name: 'Docker', role: 'one compose file' },
   ],
 }
 
