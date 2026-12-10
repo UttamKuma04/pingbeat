@@ -65,7 +65,15 @@ function App() {
           <Route path="/_styleguide" element={<StyleguidePage />} />
           {/* SEO: Comparison pages — highest-intent traffic */}
           <Route path="/compare" element={<CompareHubPage />} />
-          <Route path="/compare/pingbeat-vs-:slug" element={<ComparePage />} />
+          {/*
+            Must be a whole-segment param. React Router 6 only matches a
+            dynamic segment that occupies an entire path segment, so the
+            previous "/compare/pingbeat-vs-:slug" returned null for every URL
+            and all five comparison pages rendered the 404 instead. The
+            published URLs are unchanged; ComparePage strips the
+            "pingbeat-vs-" prefix itself.
+          */}
+          <Route path="/compare/:comparison" element={<ComparePage />} />
           <Route path="/" element={<HomeRoute />} />
           <Route
             path="/dashboard"

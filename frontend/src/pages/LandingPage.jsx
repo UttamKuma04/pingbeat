@@ -55,7 +55,7 @@ function Hero() {
     <section className="grid-texture relative overflow-hidden border-b border-line">
       <div className="relative mx-auto w-full max-w-container px-6 pb-16 pt-12 lg:px-8 lg:pb-24 lg:pt-20">
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <Eyebrow dot="up">{HERO.eyebrow}</Eyebrow>
 
             <h1 className="mt-5 text-display-xl text-balance text-ink-0">{HERO.headline}</h1>
@@ -77,7 +77,7 @@ function Hero() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             {/* Horizontal scroll inside the frame below 1024px rather than
                 squeezing a dashboard into a phone width. */}
             <div className="-mx-6 overflow-x-auto px-6 lg:mx-0 lg:overflow-visible lg:px-0">
@@ -164,7 +164,7 @@ function Toolkit() {
       <Tabs tabs={Object.keys(TOOLKIT.tabs)}>
         {(tab) => (
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="flex flex-col gap-4 lg:col-span-5">
+            <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
               {TOOLKIT.tabs[tab].cards.map((card) => (
                 <Card
                   key={card.title}
@@ -177,7 +177,7 @@ function Toolkit() {
                 </Card>
               ))}
             </div>
-            <div className="lg:col-span-7">{TAB_MOCKS[tab]}</div>
+            <div className="min-w-0 lg:col-span-7">{TAB_MOCKS[tab]}</div>
           </div>
         )}
       </Tabs>
@@ -197,7 +197,7 @@ function FeatureRow({ row, flipped }) {
   return (
     <div id={row.id} className="scroll-mt-24 border-b border-line py-16 last:border-0 lg:py-20">
       <div className="mx-auto grid w-full max-w-container items-center gap-10 px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
-        <div className={cx(flipped && 'lg:order-2')}>
+        <div className={cx('min-w-0', flipped && 'lg:order-2')}>
           <Eyebrow>{row.eyebrow}</Eyebrow>
           <h2 className="mt-4 text-display-md text-balance text-ink-0">{row.heading}</h2>
           <p className="mt-4 max-w-xl leading-relaxed text-ink-1">{row.body}</p>
@@ -210,7 +210,7 @@ function FeatureRow({ row, flipped }) {
             <ArrowLink to={row.cta.to}>{row.cta.label}</ArrowLink>
           </div>
         </div>
-        <div className={cx(flipped && 'lg:order-1')}>{ROW_MOCKS[row.id]}</div>
+        <div className={cx('min-w-0', flipped && 'lg:order-1')}>{ROW_MOCKS[row.id]}</div>
       </div>
     </div>
   )

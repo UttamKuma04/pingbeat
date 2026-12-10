@@ -85,7 +85,7 @@ export default function SelfHostingPage() {
         <section className="grid-texture relative overflow-hidden border-b border-line">
           <div className="relative mx-auto w-full max-w-container px-6 py-16 lg:px-8 lg:py-24">
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-              <div className="lg:col-span-6">
+              <div className="min-w-0 lg:col-span-6">
                 <Eyebrow>Self-hosting</Eyebrow>
                 <h1 className="mt-5 text-display-lg text-balance text-ink-0">
                   One compose file. Six services. Your database.
@@ -105,7 +105,7 @@ export default function SelfHostingPage() {
                 </div>
               </div>
 
-              <div className="lg:col-span-6">
+              <div className="min-w-0 lg:col-span-6">
                 <CodeBlock
                   lang="shell"
                   filename="install"
@@ -129,7 +129,7 @@ export default function SelfHostingPage() {
           heading="Six services, and what each one is for."
           lead="Read off docker-compose.yml. Nothing runs that is not in this list."
         >
-          <div className="overflow-hidden rounded-lg border border-line bg-surface-2">
+          <div className="overflow-x-auto rounded-lg border border-line bg-surface-2">
             <table className="w-full min-w-[34rem] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line">
@@ -167,14 +167,14 @@ export default function SelfHostingPage() {
                 key={step.n}
                 className="grid gap-6 rounded-lg border border-line bg-surface-2 p-6 lg:grid-cols-12 lg:gap-10"
               >
-                <div className="lg:col-span-5">
+                <div className="min-w-0 lg:col-span-5">
                   <div className="flex items-baseline gap-3">
                     <span className="font-mono text-sm text-ink-3">{step.n}</span>
                     <h3 className="text-heading text-ink-0">{step.title}</h3>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-ink-1">{step.body}</p>
                 </div>
-                <div className="lg:col-span-7">
+                <div className="min-w-0 lg:col-span-7">
                   <CodeBlock lang={step.lang} code={step.code} />
                 </div>
               </div>

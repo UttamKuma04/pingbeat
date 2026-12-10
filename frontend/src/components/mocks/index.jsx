@@ -111,14 +111,16 @@ export function UptimeBars({ days = DAYS, className, compact = false }) {
         >
           <div className={cx('flex items-end gap-[2px]', compact ? 'h-8' : 'h-11')}>
             {days.map((day, i) => (
-              <button
+              // A span, not a button: these are hover targets inside a
+              // role="img" whose aria-label already summarises the strip.
+              // As buttons they were 90 aria-hidden, tabIndex=-1 controls
+              // with no accessible name - noise in the accessibility tree
+              // that an audit correctly flags.
+              <span
                 key={i}
-                type="button"
-                tabIndex={-1}
                 aria-hidden="true"
                 onMouseEnter={() => setHovered(i)}
-                onFocus={() => setHovered(i)}
-                className="group relative h-full flex-1 min-w-[2px]"
+                className="relative h-full flex-1 min-w-[2px]"
               >
                 <span
                   className={cx(
@@ -134,7 +136,7 @@ export function UptimeBars({ days = DAYS, className, compact = false }) {
                     animationDelay: inView ? `${i * 5}ms` : undefined,
                   }}
                 />
-              </button>
+              </span>
             ))}
           </div>
 
