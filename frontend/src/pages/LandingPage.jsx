@@ -29,6 +29,7 @@ import {
   UptimeBars,
 } from '../components/mocks'
 import { CTA } from '../data/nav'
+import { STACK_MARK_PATHS } from '../data/stackMarks'
 import {
   ARCHITECTURE,
   COMPARE,
@@ -92,19 +93,61 @@ function Hero() {
 
 /* ── S2 ────────────────────────────────────────────────────────────────── */
 
+function StackMark({ item, duplicate }) {
+  return (
+    <li
+      // The spacing is the item's own right padding rather than a flex `gap`
+      // on the track. With a gap, ten items carry only nine gaps, so the
+      // track is not exactly two periods wide and -50% lands half a gap off —
+      // the loop visibly hitches once per cycle. As padding, every item is
+      // identical and -50% is exactly one period.
+      className="flex shrink-0 items-center gap-2.5 pr-10"
+      // The second pass exists only to make the loop seamless. Hiding it keeps
+      // a screen reader from announcing the stack twice.
+      aria-hidden={duplicate || undefined}
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 fill-current text-ink-2" aria-hidden="true">
+        <path d={STACK_MARK_PATHS[item.slug]} />
+      </svg>
+      <span className="whitespace-nowrap text-sm font-medium text-ink-1">{item.name}</span>
+      <span className="whitespace-nowrap font-mono text-[0.6875rem] text-ink-3">{item.role}</span>
+    </li>
+  )
+}
+
+const EDGE_FADE =
+  'linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent)'
+
 function StackStrip() {
+  // Two passes over the same list. The track is its natural (double) width and
+  // animates to -50%, which lands on a frame identical to the start, so the
+  // loop has no visible seam.
+  const lane = [...STACK.items, ...STACK.items]
+
   return (
     <section className="border-b border-line bg-surface-1" aria-label="Technology stack">
-      <div className="mx-auto flex w-full max-w-container flex-col gap-5 px-6 py-7 lg:flex-row lg:items-center lg:gap-10 lg:px-8">
-        <Eyebrow className="shrink-0">{STACK.eyebrow}</Eyebrow>
-        <ul className="flex flex-wrap items-center gap-x-8 gap-y-3">
-          {STACK.items.map((item) => (
-            <li key={item.name} className="flex items-baseline gap-2">
-              <span className="text-sm font-medium text-ink-1">{item.name}</span>
-              <span className="font-mono text-[0.6875rem] text-ink-3">{item.role}</span>
-            </li>
-          ))}
-        </ul>
+      <div className="mx-auto flex w-full max-w-container flex-col gap-4 py-7 lg:flex-row lg:items-center lg:gap-8">
+        <Eyebrow className="shrink-0 px-6 lg:pl-8 lg:pr-0">{STACK.eyebrow}</Eyebrow>
+
+        <div
+          className="marquee relative min-w-0 flex-1 overflow-hidden"
+          style={{ maskImage: EDGE_FADE, WebkitMaskImage: EDGE_FADE }}
+        >
+          <ul
+            className="marquee-track flex w-max items-center"
+            // Paced by item count, so adding a mark lengthens the loop rather
+            // than speeding every mark up.
+            style={{ '--marquee-duration': `${STACK.items.length * 7}s` }}
+          >
+            {lane.map((item, i) => (
+              <StackMark
+                key={`${item.slug}-${i}`}
+                item={item}
+                duplicate={i >= STACK.items.length}
+              />
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   )

@@ -18,7 +18,7 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 | ✅ | Every major section shows real PingBEAT UI, not abstract art | Eight coded mocks. The only generated artwork is the resource-card marks, which are deterministic bar figures in the data palette. |
 | ✅ | No 3-card "icon + Fast / Secure / Reliable" grids | The old 9-card capability grid is gone. The closest survivor is the three benefit rows in §S5, each with a specific sentence. |
 | ✅ | Copy has numbers, protocols and real feature names | Every claim traces to `backend/monitoring/`. See DISCOVERY §2. |
-| ✅ | Animations are purposeful | Four: the live status pulse, uptime bars filling once on entry, the response line drawing once, and the menu/tab transitions. `Reveal`'s universal fade-up is gone. |
+| ✅ | Animations are purposeful | Five: the live status pulse, uptime bars filling once on entry, the response line drawing once, the menu/tab transitions, and the "Built on" marquee. `Reveal`'s universal fade-up is gone. The marquee is the one piece of decorative motion on the page — see the note below. |
 | ✅ | Social proof is real or absent | Absent. The proof strip names the stack (verifiable from `docker-compose.yml`), not customers. |
 | ✅ | Section rhythm varies | Hero → stack strip → tabs → three alternating rows → split comparison → architecture → resource grid → value band. Not one block repeated. |
 
@@ -43,14 +43,43 @@ then `npm run check:contrast` and `.\docs\ui-rebuild\screenshot.ps1`.
 
 | | Check | Result |
 |---|---|---|
-| ✅ | JS on the home page < 120 KB gzipped | **77.2 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. |
+| ✅ | JS on the home page < 120 KB gzipped | **81.5 KB** (was 149.8 KB). Route-level code splitting; the homepage no longer carries the dashboard, APM views or SDK docs. The five inlined brand marks account for ~4.3 KB of that. |
 | ✅ | Fonts < 100 KB total | **69 KB** of woff2 across three files, and the latin-ext file only downloads if a page needs it. |
 | ✅ | Meaningful HTML without JavaScript | `curl / \| grep "<h1"` now returns the real headline. The built body was previously `<div id="root"></div>` and nothing else. |
 | ✅ | AA contrast | 48 foreground/background pairs across both themes, gated by `npm run check:contrast`. |
-| ✅ | Accessibility audit | 16/16 structural checks pass: one `h1`, no skipped heading levels, all four landmarks, skip link, tabs with roving tabindex and full ARIA, mega-menu triggers with `aria-expanded`, descriptive `aria-label` on every mock, no control without an accessible name, no focusable control inside an `aria-hidden` subtree. |
-| ✅ | Reduced motion | `prefers-reduced-motion: reduce` disables all four animations and pins `.bar-rise`, `.line-draw` and `.settle` to their end states so nothing is left mid-transform. The MonitorTable's live row-flip also checks the media query and does not start. |
+| ✅ | Accessibility audit | 17/17 structural checks pass: one `h1`, no skipped heading levels, all four landmarks, skip link, tabs with roving tabindex and full ARIA, mega-menu triggers with `aria-expanded`, descriptive `aria-label` on every mock, no control without an accessible name, no focusable control inside an `aria-hidden` subtree, and each technology in the stack strip announced exactly once despite the duplicated marquee pass. |
+| ✅ | Reduced motion | `prefers-reduced-motion: reduce` disables every animation and pins `.bar-rise`, `.line-draw` and `.settle` to their end states so nothing is left mid-transform. `.marquee-track` is stopped outright rather than run at 0.01ms, which would otherwise snap the track to -50% and hide the first half of the logos. The MonitorTable's live row-flip also checks the media query and does not start. Verified with `--force-prefers-reduced-motion`. |
 | ⚠️ | Lighthouse ≥ 95 / 100 / ≥ 95 / 100 | **Not run.** Lighthouse is not installed and `npm i -g lighthouse` plus a scripted run was more dependency than this warranted without asking. The budgets it would measure (JS weight, font weight, contrast, landmarks, meta) are each verified above by other means, but the score itself is unverified. |
 | ⚠️ | axe-core: 0 violations | **Not run** — same reason. The hand-written probe above covers the structural rules axe would check on these pages, but it is not axe. |
+
+---
+
+## A note on the "Built on" marquee
+
+The plan (§3.4) bans auto-playing carousels and asks that motion confirm
+something rather than decorate. A scrolling logo strip is decorative — it is
+the one place on the page where that rule is relaxed, on request.
+
+It is built so the cost is as low as that choice allows:
+
+- **Pauses on hover and on focus-within**, so it never moves while someone is
+  trying to read it.
+- **Stopped entirely under `prefers-reduced-motion`**, not merely sped up.
+- **Seamless.** The track holds two passes and translates exactly `-50%`.
+  Spacing is each item's own right padding rather than a flex `gap` — with a
+  gap, ten items carry only nine gaps, the track is not quite two periods wide,
+  and the loop hitches half a gap once per cycle. Asserted in the probe:
+  `2 × 1047px === 2093px`.
+- **Announced once.** The duplicate pass is `aria-hidden`, so a screen reader
+  hears five technologies, not ten.
+- **Paced by item count** (`items.length × 7s`), so adding a mark lengthens the
+  loop instead of speeding every mark up.
+
+The marks themselves are single-path monochrome glyphs from simple-icons (CC0),
+inlined in `src/data/stackMarks.js`. They are third-party trademarks used
+descriptively to say what PingBEAT runs on — not customer logos, and not
+recoloured into the brand palette. The visible name and role stay in
+`src/data/copy/home.js` so copy remains editable without touching geometry.
 
 ---
 

@@ -146,6 +146,28 @@ nav {
   animation: line-draw 900ms var(--ease) both;
 }
 
+/* Stack marks scroll right to left. The track holds the list twice, so
+ * translating it exactly -50% lands on an identical frame and the loop has no
+ * seam. Duration is set per-instance from the item count, so adding a logo
+ * changes the distance, not the speed. */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+}
+
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
 /* Sections settle in. 8px, once, and only on section wrappers — not on every
  * child, which is what made the old page read as templated. */
 @keyframes settle {
@@ -189,6 +211,14 @@ nav {
 
   .settle {
     opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* The marquee stops dead rather than running at 0.01ms, which would snap
+   * the track to -50% and hide the first half of the logos. The duplicate
+   * copy is aria-hidden, so a static strip still reads correctly. */
+  .marquee-track {
+    animation: none !important;
     transform: none !important;
   }
 }
