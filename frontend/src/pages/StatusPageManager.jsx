@@ -139,7 +139,7 @@ function StatusPageManager() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="surface-light min-h-screen bg-slate-50">
         <Navbar />
         <div className="flex items-center justify-center h-[calc(100vh-64px)]">
           <svg className="animate-spin h-8 w-8 text-emerald-600" viewBox="0 0 24 24">
@@ -152,7 +152,7 @@ function StatusPageManager() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="surface-light min-h-screen bg-slate-50">
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

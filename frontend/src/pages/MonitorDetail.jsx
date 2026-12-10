@@ -390,7 +390,7 @@ function MonitorDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="surface-light min-h-screen bg-slate-50">
         <Navbar />
         <div className="flex items-center justify-center h-[calc(100vh-64px)]">
           <svg className="animate-spin h-8 w-8 text-emerald-600" viewBox="0 0 24 24">
@@ -404,7 +404,7 @@ function MonitorDetail() {
 
   if (error || !monitor) {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="surface-light min-h-screen bg-slate-50">
         <Navbar />
         <div className="max-w-7xl mx-auto px-4 py-8 text-center">
           <div className="bg-red-50 border border-red-200 rounded-xl p-6 inline-block max-w-lg shadow-sm">
@@ -419,7 +419,7 @@ function MonitorDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16 text-slate-850">
+    <div className="surface-light min-h-screen bg-slate-50 pb-16 text-slate-850">
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
