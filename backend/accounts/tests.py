@@ -35,7 +35,7 @@ class NameTests(TestCase):
 
     def sign_up(self, **more):
         return APIClient().post('/api/register/', {
-            'email': 'uttam.kumar@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1', **more,
+            'email': 'uttam.kumar@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1', 'website': '', **more,
         }, format='json')
 
     def google(self, **more):
@@ -71,6 +71,14 @@ class NameTests(TestCase):
             self.assertTrue(message.body.startswith('Hello,\n'), message.body[:40])
         self.assertIn('Hello there,', campaign.body)
         self.assertEqual(campaign.subject, 'For there')
+
+    def test_bots_that_fill_the_hidden_box_or_skip_the_form_get_no_account(self):
+        for caught in ('https://spam.example', ' ', None):
+            self.assertEqual(self.sign_up(website=caught).status_code, 400)
+        reply = APIClient().post('/api/register/', {'email': 'a@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1'})
+        self.assertIn('Reload the page', reply.data['detail'])
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(self.sign_up().status_code, 201)
 
     @override_settings(BREVO_API_KEY='k', BREVO_SENDER_EMAIL='alerts@example.com')
     def test_what_brevo_is_told(self):

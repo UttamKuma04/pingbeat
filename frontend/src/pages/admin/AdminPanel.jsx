@@ -9,6 +9,7 @@ import NotFoundPage from '../NotFoundPage'
 import { ActivityPage, Overview, UserPage, Users } from './People'
 import { CampaignPage, Campaigns } from './Campaigns'
 import Database from './Database'
+import Unused from './Unused'
 import '../../app.css'
 
 const LINKS = [
@@ -105,6 +106,7 @@ function Shell({ onLock }) {
         <Routes>
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
+          <Route path="users/unused" element={<Unused />} />
           <Route path="users/:id" element={<UserPage key={pathname} />} />
           <Route path="activity" element={<ActivityPage key="users" />} />
           <Route path="log" element={<ActivityPage key="admin" byAdmin />} />

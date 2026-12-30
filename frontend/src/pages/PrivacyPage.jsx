@@ -8,7 +8,7 @@ const UPDATED = '30 December 2026'
 
 // These match the clean-up jobs in backend/monitoring/tasks.py and backend/panel/tasks.py. Change them together.
 const KEPT = [
-  ['Your account', 'Until you ask us to delete it.'],
+  ['Your account', 'Until you ask us to delete it. We may delete one that was never used.'],
   ['Monitors, apps, status pages and planned work', 'Until you delete them, or your account goes.'],
   ['Results of checks', '30 days.'],
   ['Outages that have finished', '180 days.'],

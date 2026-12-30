@@ -117,8 +117,9 @@ export function login(email, password) {
   return api.post('/login/', { email, password })
 }
 
-export function register(email, password, password2, firstName) {
-  return api.post('/register/', { email, password, password2, first_name: firstName })
+// `website` is the hidden box on the form. The server refuses a sign-up unless it's there and empty.
+export function register(email, password, password2, firstName, website) {
+  return api.post('/register/', { email, password, password2, first_name: firstName, website })
 }
 
 export function loginWithGoogle(credential) {

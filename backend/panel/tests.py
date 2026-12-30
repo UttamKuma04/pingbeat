@@ -14,9 +14,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from monitoring.models import Application, Monitor
+from monitoring.models import Application, Monitor, StatusPage
 
-from . import campaigns, database
+from . import campaigns, database, unused
 from .codes import STEP_SECONDS, code_at, key_for
 from .models import Activity, Admin, AdminSession, Campaign, Contact, Delivery
 
@@ -58,7 +58,8 @@ class PanelCase:
 @LOCAL
 class AccessTests(PanelCase, TestCase):
     ADDRESSES = [
-        ('post', 'lock/'), ('get', 'overview/'), ('get', 'users/'), ('get', 'users/1/'), ('get', 'activity/'),
+        ('post', 'lock/'), ('get', 'overview/'), ('get', 'users/'), ('get', 'users/1/'), ('get', 'users/unused/'),
+        ('post', 'users/unused/'), ('get', 'activity/'),
         ('get', 'campaigns/'), ('post', 'campaigns/'), ('get', 'campaigns/1/'), ('delete', 'campaigns/1/'),
         ('post', 'campaigns/1/send/'), ('post', 'campaigns/1/test/'), ('get', 'tables/'),
         ('get', 'tables/auth_user/'), ('post', 'query/'),
@@ -137,7 +138,7 @@ class AccessTests(PanelCase, TestCase):
 class ActivityTests(PanelCase, TestCase):
     def test_signing_up_and_in_is_noted(self):
         client = APIClient()
-        client.post('/api/register/', {'email': 'new@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1'})
+        client.post('/api/register/', {'email': 'new@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1', 'website': ''})
         client.post('/api/login/', {'email': 'new@example.com', 'password': 'pass-word-1'}, HTTP_X_FORWARDED_FOR='203.0.113.9')
         client.post('/api/login/', {'email': 'new@example.com', 'password': 'wrong'})
         rows = Activity.objects.filter(user__email='new@example.com').order_by('pk')
@@ -176,7 +177,75 @@ class ActivityTests(PanelCase, TestCase):
 
 
 @LOCAL
+class UnusedTests(PanelCase, TestCase):
+    ADDRESS = '/api/panel/users/unused/'
+
+    def account(self, name, days=10, seen=None, password='a-long-password'):
+        user = User.objects.create_user(f'{name}@example.com', f'{name}@example.com', password)
+        joined = timezone.now() - timedelta(days=days)
+        User.objects.filter(pk=user.pk).update(date_joined=joined)
+        if seen is not None:
+            Contact.objects.create(user=user, last_seen_at=joined + timedelta(days=seen))
+        return user
+
+    def setUp(self):
+        super().setUp()
+        self.bot = self.account('bot', seen=0)
+        self.silent = self.account('silent')
+        self.new = self.account('new', days=2)
+        self.back = self.account('back', seen=3)
+        self.google = self.account('google', password=None)
+        self.both = self.account('both')
+        Activity.objects.create(user=self.both, what='Signed in with Google')
+        Activity.objects.create(user=self.bot, what='Made an account', ip='203.0.113.9')
+        Monitor.objects.create(user=self.account('monitor'), name='a', url='https://a.example')
+        Application.objects.create(user=self.account('app'), name='a')
+        StatusPage.objects.create(user=self.account('page'), title='a', slug='a')
+        self.account('staff')
+        User.objects.filter(username='staff@example.com').update(is_staff=True)
+        User.objects.filter(pk=self.boss.pk).update(date_joined=timezone.now() - timedelta(days=90))
+
+    def test_only_unused_accounts_are_listed(self):
+        found = self.inside().get(self.ADDRESS).data
+        self.assertEqual({row['email']: row['ip'] for row in found['rows']}, {'bot@example.com': '203.0.113.9', 'silent@example.com': None})
+        self.assertEqual(found['count'], 2)
+
+    def test_deleting_takes_a_code_and_only_touches_unused_ones(self):
+        client, before = self.inside(), User.objects.count()
+        everyone = list(User.objects.values_list('pk', flat=True))
+        self.assertEqual(client.post(self.ADDRESS, {'ids': everyone, 'code': 'nope'}, format='json').status_code, 400)
+        self.assertEqual(User.objects.count(), before)
+        reply = client.post(self.ADDRESS, {'ids': everyone, 'code': self.fresh_code()}, format='json')
+        self.assertEqual(reply.data, {'deleted': 2, 'kept': before - 2})
+        self.assertFalse(User.objects.filter(pk__in=[self.bot.pk, self.silent.pk]).exists())
+        self.assertEqual(User.objects.count(), before - 2)
+        log = Activity.objects.get(what='Deleted unused accounts')
+        self.assertEqual(log.detail, f'2: numbers {self.bot.pk}, {self.silent.pk}')
+
+    def test_one_used_since_the_list_was_opened_is_kept(self):
+        Monitor.objects.create(user=self.bot, name='a', url='https://a.example')
+        self.assertEqual(unused.delete([self.bot.pk, self.silent.pk]), [self.silent.pk])
+
+    def test_odd_choices_are_refused(self):
+        client = self.inside()
+        for ids in (None, [], 'all', ['1'], [True], [-1], [2**40], list(range(1, 502))):
+            self.assertEqual(client.post(self.ADDRESS, {'ids': ids, 'code': self.fresh_code()}, format='json').status_code, 400, ids)
+
+    def test_campaigns_leave_them_out(self):
+        for audience in ('everyone', 'new', 'no_monitors'):
+            emails = {user.email for user in campaigns.people(audience)}
+            self.assertFalse(emails & {'bot@example.com', 'silent@example.com', 'new@example.com'}, audience)
+        self.assertLessEqual({'back@example.com', 'google@example.com', 'both@example.com'}, {user.email for user in campaigns.people('no_monitors')})
+
+
+@LOCAL
 class CampaignTests(PanelCase, TestCase):
+    def setUp(self):
+        super().setUp()
+        # A Google account, since campaigns skip password accounts nobody has used.
+        self.ann.set_unusable_password()
+        self.ann.save()
+
     def draft(self, **more):
         return Campaign.objects.create(subject='Hello', body='News\n\n<b> https://example.com', **more)
 

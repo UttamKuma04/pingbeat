@@ -52,7 +52,10 @@ export function Users() {
 
   return (
     <>
-      <h1>Users</h1>
+      <div className="ap-head">
+        <h1>Users</h1>
+        <Link to="/admin/users/unused" className="ap-btn is-plain">Unused accounts</Link>
+      </div>
       <div className="ap-filters" style={{ marginTop: '1.5rem' }}>
         <Search label="Find an email address" value={typed} onChange={(value) => { setTyped(value); setPage(1) }} />
         <Select className="ap-input is-auto" aria-label="Order" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1) }}>

@@ -15,6 +15,7 @@ from config import letters
 from config.emailing import send_campaign_email
 
 from .models import Campaign, Contact, Delivery
+from .unused import unproven
 
 logger = logging.getLogger(__name__)
 
@@ -32,9 +33,9 @@ AUDIENCES = {
 
 
 def people(audience):
-    """Leaves out anyone who has asked us to stop."""
+    """Leaves out anyone who has asked us to stop, and accounts that look like a bot made them."""
     month_ago = timezone.now() - timedelta(days=30)
-    users = User.objects.filter(is_active=True, contact__unsubscribed_at__isnull=True).exclude(email='')
+    users = User.objects.filter(is_active=True, contact__unsubscribed_at__isnull=True).exclude(email='').exclude(pk__in=unproven())
     if audience == 'new':
         return users.filter(date_joined__gte=month_ago)
     if audience == 'no_monitors':

@@ -4,8 +4,8 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core import signing
 from django.core.paginator import Paginator
-from django.db import OperationalError
-from django.db.models import Count, F, Q
+from django.db import OperationalError, transaction
+from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from monitoring.models import Application, Incident, Monitor, StatusPage
 
-from . import campaigns, database
+from . import campaigns, database, unused
 from .access import IDLE, HasPanelSession, PanelAuthentication, start_session
 from .activity import ip_of
 from .codes import check_code
@@ -146,6 +146,35 @@ def user_detail(request, pk):
         ],
         'activity': paged(request, user.activity.filter(by_admin=False).select_related('user'), activity_row),
     })
+
+
+@panel_view('GET', 'POST')
+def unused_accounts(request):
+    if request.method == 'GET':
+        signed_up_from = Activity.objects.filter(user=OuterRef('pk'), what='Made an account').order_by('at').values('ip')[:1]
+        rows = unused.unused().annotate(ip=Subquery(signed_up_from), seen=F('contact__last_seen_at')).order_by('-date_joined', '-pk')
+        return Response({
+            'count': rows.count(),
+            'rows': [
+                {'id': user.pk, 'email': user.email or user.username, 'first_name': user.first_name,
+                 'joined': user.date_joined, 'seen': user.seen, 'ip': user.ip}
+                for user in rows[:unused.AT_ONCE]
+            ],
+        })
+
+    ids = request.data.get('ids')
+    if not isinstance(ids, list) or not 0 < len(ids) <= unused.AT_ONCE or not all(type(pk) is int and 0 < pk < 2**31 for pk in ids):
+        return wrong(f'Choose between 1 and {unused.AT_ONCE} accounts.')
+    # There's no getting them back, so it takes a fresh code, like sending a campaign.
+    problem = check_code(request.auth.admin, request.data.get('code'))
+    if problem:
+        audit(request, 'Failed to delete unused accounts', problem)
+        return wrong(problem)
+    with transaction.atomic():
+        gone = unused.delete(ids)
+        # Numbers, not addresses: someone who has been deleted shouldn't live on in the log.
+        audit(request, 'Deleted unused accounts', f'{len(gone)}: numbers {", ".join(map(str, sorted(gone)))}')
+    return Response({'deleted': len(gone), 'kept': len(set(ids)) - len(gone)})
 
 
 @panel_view('GET')

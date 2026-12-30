@@ -60,6 +60,14 @@ def register(request):
     up with strangers' addresses. Emailing those gets our other emails, alerts
     included, marked as spam. Google sign-ups do get one.
     """
+    # A box on the form that people can't see. Bots fill it in, or skip the form
+    # and don't send it at all.
+    if request.data.get('website') != '':
+        logger.info('Sign-up refused: the hidden box was %s', 'filled in' if request.data.get('website') else 'missing')
+        return Response(
+            {'detail': 'That didn’t go through. Reload the page and try again, or use your Google account.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.save()

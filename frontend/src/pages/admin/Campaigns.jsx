@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Select from '../../components/app/Select'
-import { Facts, Figures, Loading, Note, Panel } from '../../components/app/ui'
+import { Facts, Figures, Loading, Note } from '../../components/app/ui'
 import panel from '../../services/panelApi'
 import { errorText } from '../../utils/response'
 import { formatWhen } from '../../utils/when'
-import { Rows, usePanel } from './shared'
+import { CodePanel, Rows, usePanel } from './shared'
 
 const STATUS = { draft: 'Draft', sending: 'Going out', stopped: 'Stopped', sent: 'Sent' }
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`
@@ -18,7 +18,7 @@ export function Campaigns() {
       <div className="ap-head">
         <div>
           <h1>Campaigns</h1>
-          <p>One email to many people. Up to {data.daily_limit} go out in 24 hours, so there’s room left for alerts. {data.left_today} left for now.</p>
+          <p>One email to many people. Up to {data.daily_limit} go out in 24 hours, so there’s room left for alerts. Unused accounts and anyone who said no are left out. {data.left_today} left for now.</p>
         </div>
         <Link to="/admin/campaigns/new" className="ap-btn">Write one</Link>
       </div>
@@ -34,44 +34,6 @@ export function Campaigns() {
         ]}
       />
     </>
-  )
-}
-
-// Asks for a new code before anything goes out.
-function SendPanel({ title, children, action, onSend, onClose }) {
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await onSend(code)
-    } catch (err) {
-      setError(errorText(err, 'That didn’t work. Try again.'))
-      setCode('')
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Panel title={title} onClose={onClose}>
-      <h2>{title}</h2>
-      <p className="ap-soft" style={{ marginTop: '0.75rem' }}>{children}</p>
-      <form onSubmit={handleSubmit}>
-        <label className="ap-field">
-          <span>A new code from your authenticator app</span>
-          <input className="ap-input" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} />
-        </label>
-        {error && <p className="ap-bad" role="alert">{error}</p>}
-        <div className="ap-actions">
-          <button type="submit" className="ap-btn" disabled={busy}>{busy ? 'One moment' : action}</button>
-          <button type="button" className="ap-link" onClick={onClose}>Not yet</button>
-        </div>
-      </form>
-    </Panel>
   )
 }
 
@@ -149,12 +111,12 @@ function Draft({ id, saved, audiences, limit, onSent }) {
         {!id && <p className="ap-soft ap-small">Save it or send yourself a test first.</p>}
       </form>
       {sending && (
-        <SendPanel
+        <CodePanel
           title={`Send this to ${people(to)}?`} action="Send it" onClose={() => setSending(false)}
           onSend={async (code) => { await panel.post(`/campaigns/${id}/send/`, { code }); onSent() }}
         >
           “{form.subject}” starts going out within a minute{days > 1 && ` and takes about ${days} days, at ${limit} a day`}. You can stop it partway, but not take back what has gone.
-        </SendPanel>
+        </CodePanel>
       )}
     </>
   )
@@ -210,12 +172,12 @@ function Sent({ campaign, audience, reload }) {
         <Facts rows={[['To', audience], ['Started', formatWhen(campaign.started_at)], ['Finished', campaign.finished_at ? formatWhen(campaign.finished_at) : 'Not yet'], ['Message', <span style={{ whiteSpace: 'pre-wrap' }}>{campaign.body}</span>]]} />
       </section>
       {asking && (
-        <SendPanel
+        <CodePanel
           title={`Send to the other ${people(left)}?`} action="Send" onClose={() => setAsking(false)}
           onSend={async (code) => { await panel.post(`/campaigns/${campaign.id}/resume/`, { code }); setAsking(false); reload() }}
         >
           Nobody who has already had it gets it twice.
-        </SendPanel>
+        </CodePanel>
       )}
     </>
   )

@@ -70,7 +70,7 @@ if [ "$WITH_AUTH" = "--with-auth" ]; then
 
   # RegisterSerializer requires password2 and rejects a mismatch.
   REG="$("${CURL[@]}" -X POST -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"password2\":\"$PW\"}" "$BASE/api/register/")"
+    -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"password2\":\"$PW\",\"website\":\"\"}" "$BASE/api/register/")"
   echo "     register: $(head -c 160 <<<"$REG")"
 
   TOK="$("${CURL[@]}" -X POST -H 'Content-Type: application/json' \

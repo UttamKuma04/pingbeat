@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Empty } from '../../components/app/ui'
+import { Empty, Panel } from '../../components/app/ui'
 import panel from '../../services/panelApi'
 import { errorText } from '../../utils/response'
 import { formatWhen } from '../../utils/when'
@@ -72,6 +72,44 @@ export function Pager({ page, more, onPage, children }) {
         <button type="button" disabled={!more} onClick={() => onPage(page + 1)}>Next</button>
       </div>
     </div>
+  )
+}
+
+// Asks for a new code before something that can’t be taken back.
+export function CodePanel({ title, children, action, onSend, onClose }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await onSend(code)
+    } catch (err) {
+      setError(errorText(err, 'That didn’t work. Try again.'))
+      setCode('')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Panel title={title} onClose={onClose}>
+      <h2>{title}</h2>
+      <p className="ap-soft" style={{ marginTop: '0.75rem' }}>{children}</p>
+      <form onSubmit={handleSubmit}>
+        <label className="ap-field">
+          <span>A new code from your authenticator app</span>
+          <input className="ap-input" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        {error && <p className="ap-bad" role="alert">{error}</p>}
+        <div className="ap-actions">
+          <button type="submit" className="ap-btn" disabled={busy}>{busy ? 'One moment' : action}</button>
+          <button type="button" className="ap-link" onClick={onClose}>Not yet</button>
+        </div>
+      </form>
+    </Panel>
   )
 }
 

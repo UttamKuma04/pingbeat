@@ -9,6 +9,7 @@ urlpatterns = [
     path('lock/', views.lock),
     path('overview/', views.overview),
     path('users/', views.users),
+    path('users/unused/', views.unused_accounts),
     path('users/<int:pk>/', views.user_detail),
     path('activity/', views.activity),
     path('campaigns/', views.campaign_list),
