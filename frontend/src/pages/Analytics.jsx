@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getAnalytics, getIncidents, getMonitors } from '../services/api'
 import DataTable from '../components/DataTable'
 import { monitorState, State } from '../components/app/State'
+import Select from '../components/app/Select'
 import { Empty, Figures, Loading, Note } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { rowsOf } from '../utils/response'
@@ -133,10 +134,10 @@ function Analytics() {
         {tags.length > 0 && (
           <label className="ap-actions">
             <span>Only show</span>
-            <select className="ap-input is-auto" value={tag} onChange={(e) => setTag(e.target.value)}>
+            <Select className="ap-input is-auto" value={tag} onChange={(e) => setTag(e.target.value)}>
               <option value="">everything</option>
               {tags.map((t) => <option key={t}>{t}</option>)}
-            </select>
+            </Select>
           </label>
         )}
       </div>

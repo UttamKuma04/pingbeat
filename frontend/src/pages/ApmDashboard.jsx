@@ -12,6 +12,7 @@ import {
 } from '../services/api'
 import DataTable from '../components/DataTable'
 import Traffic from '../components/app/Traffic'
+import Select from '../components/app/Select'
 import { Confirm, Empty, Figures, Loading, Note, Panel } from '../components/app/ui'
 import { countOf, errorText, rowsOf } from '../utils/response'
 import { formatWhen } from '../utils/when'
@@ -82,9 +83,9 @@ function NewApp({ onCreated, onClose }) {
         </label>
         <label className="ap-field">
           <span>Which copy of it?</span>
-          <select className="ap-input" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })}>
+          <Select className="ap-input" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })}>
             {ENVIRONMENTS.map((name) => <option key={name}>{name}</option>)}
-          </select>
+          </Select>
         </label>
         <div className="ap-actions">
           <button type="submit" className="ap-btn" disabled={saving}>{saving ? 'Saving' : 'Add it'}</button>
@@ -217,10 +218,10 @@ function ApmDashboard() {
             <button key={value} type="button" aria-pressed={hours === value} onClick={() => setHours(value)}>{label}</button>
           ))}
         </div>
-        <select className="ap-input is-auto" value={appId} onChange={(e) => setAppId(e.target.value)} aria-label="App">
+        <Select className="ap-input is-auto" value={appId} onChange={(e) => setAppId(e.target.value)} aria-label="App">
           <option value="">All apps together</option>
           {apps.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.environment}</option>)}
-        </select>
+        </Select>
       </div>
 
       <Note bad>{error}</Note>

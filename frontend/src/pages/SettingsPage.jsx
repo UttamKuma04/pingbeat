@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getApmApplications, getMe } from '../services/api'
+import Select from '../components/app/Select'
 import { Facts } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { notificationPermission, readPreferences, REFRESH_CHOICES, savePreference, VIEWS } from '../utils/preferences'
@@ -61,15 +62,15 @@ function SettingsPage() {
         <div className="ap-stack" style={{ maxWidth: '26rem' }}>
           <label className="ap-field">
             <span>Show monitors as</span>
-            <select className="ap-input" value={preferences.view} onChange={(e) => change('view', e.target.value)}>
+            <Select className="ap-input" value={preferences.view} onChange={(e) => change('view', e.target.value)}>
               {VIEWS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="ap-field">
             <span>Update the monitors page every</span>
-            <select className="ap-input" value={preferences.refresh} onChange={(e) => change('refresh', e.target.value)}>
+            <Select className="ap-input" value={preferences.refresh} onChange={(e) => change('refresh', e.target.value)}>
               {REFRESH_CHOICES.map((seconds) => <option key={seconds} value={seconds}>{formatSpan(seconds)}</option>)}
-            </select>
+            </Select>
             <small>This only refreshes the page. How often a site is checked is set on each monitor.</small>
           </label>
           <Notifications wanted={preferences.notify} onChange={(on) => change('notify', on)} />

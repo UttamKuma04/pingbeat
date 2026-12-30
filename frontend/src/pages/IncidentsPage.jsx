@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getIncidents } from '../services/api'
 import DataTable from '../components/DataTable'
 import { Since } from '../components/app/State'
+import Select from '../components/app/Select'
 import { Empty, Figures, Loading, Note } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { rowsOf } from '../utils/response'
@@ -152,15 +153,15 @@ function IncidentsPage() {
             <div className="ap-head">
               <h2>Every outage</h2>
               <div className="ap-filters">
-                <select className="ap-input is-auto" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+                <Select className="ap-input is-auto" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
                   <option value="">Open and fixed</option>
                   <option value="open">Still open</option>
                   <option value="fixed">Fixed</option>
-                </select>
-                <select className="ap-input is-auto" value={monitor} onChange={(e) => setMonitor(e.target.value)} aria-label="Monitor">
+                </Select>
+                <Select className="ap-input is-auto" value={monitor} onChange={(e) => setMonitor(e.target.value)} aria-label="Monitor">
                   <option value="">Any monitor</option>
                   {names.map((name) => <option key={name}>{name}</option>)}
-                </select>
+                </Select>
               </div>
             </div>
             <DataTable columns={COLUMNS} rows={rows} defaultSortKey="started_at" defaultSortDir="desc" pageSize={12} emptyTitle="No outage fits that." />

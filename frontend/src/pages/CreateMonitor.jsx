@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { createMonitor, getMonitor, getMonitors, updateMonitor } from '../services/api'
+import Select from '../components/app/Select'
 import { Loading, Note } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { countOf, errorText } from '../utils/response'
@@ -208,9 +209,9 @@ function CreateMonitor() {
       <fieldset>
         <legend>The check</legend>
         <Field label="Check every" className="is-third">
-          <select {...input('interval_seconds')}>
+          <Select {...input('interval_seconds')}>
             {intervals.map(([seconds, label]) => <option key={seconds} value={seconds}>{label}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Expect the answer" className="is-third" hint="200 means the page is fine.">
           <input {...input('expected_status')} type="number" required />
@@ -233,9 +234,9 @@ function CreateMonitor() {
           <span>Email me when it goes down and when it comes back</span>
         </label>
         <Field label="Also send it to" className="is-third">
-          <select {...input('notification_channel')}>
+          <Select {...input('notification_channel')}>
             {Object.entries(CHANNELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
+          </Select>
         </Field>
         {form.notification_channel !== 'email' && (
           <Field label={form.notification_channel === 'webhook' ? 'Address to call' : `${CHANNELS[form.notification_channel]} webhook address`} className="is-wide">
@@ -247,9 +248,9 @@ function CreateMonitor() {
       <fieldset>
         <legend>For APIs</legend>
         <Field label="Method" className="is-third">
-          <select {...input('http_method')}>
+          <Select {...input('http_method')}>
             {['GET', 'POST', 'PUT', 'DELETE', 'HEAD'].map((method) => <option key={method}>{method}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field label="Headers" hint="As a JSON object. Leave {} for none.">
           <textarea {...input('headers')} rows={3} spellCheck={false} />

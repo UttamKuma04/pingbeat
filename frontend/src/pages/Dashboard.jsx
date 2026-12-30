@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { bulkActionMonitors, getAnalytics, getIncidents, getLogs, getMonitors } from '../services/api'
 import Beats from '../components/app/Beats'
 import { hasSpan, monitorState, Since, State, STATE_WORDS } from '../components/app/State'
+import Select from '../components/app/Select'
 import { Confirm, Empty, Figures, Loading, Note } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { notificationPermission, readPreferences, savePreference, VIEWS } from '../utils/preferences'
@@ -274,17 +275,17 @@ function Dashboard() {
               aria-label="Filter by name or address"
             />
             {tags.length > 0 && (
-              <select className="ap-input is-auto" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">
+              <Select className="ap-input is-auto" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">
                 <option value="">Any tag</option>
                 {tags.map((t) => <option key={t}>{t}</option>)}
-              </select>
+              </Select>
             )}
-            <select className="ap-input is-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Order">
+            <Select className="ap-input is-auto" value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Order">
               {Object.entries(SORTS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
-            </select>
-            <select className="ap-input is-auto" value={view} onChange={(e) => changeView(e.target.value)} aria-label="Layout">
+            </Select>
+            <Select className="ap-input is-auto" value={view} onChange={(e) => changeView(e.target.value)} aria-label="Layout">
               {VIEWS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
 

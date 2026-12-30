@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getLogs, getMonitors } from '../services/api'
 import DataTable from '../components/DataTable'
 import { checkState, State, STATE_WORDS } from '../components/app/State'
+import Select from '../components/app/Select'
 import { Facts, Loading, Note, Panel } from '../components/app/ui'
 import { rowsOf } from '../utils/response'
 import { formatWhen } from '../utils/when'
@@ -89,17 +90,17 @@ function LogsExplorer() {
         </div>
         <div className="ap-filters">
           <input type="search" className="ap-input is-auto" value={filters.search} onChange={set('search')} placeholder="Words in the reason" aria-label="Search the checks" />
-          <select className="ap-input is-auto" value={filters.monitor} onChange={set('monitor')} aria-label="Monitor">
+          <Select className="ap-input is-auto" value={filters.monitor} onChange={set('monitor')} aria-label="Monitor">
             <option value="">Any monitor</option>
             {monitors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-          <select className="ap-input is-auto" value={filters.code} onChange={set('code')} aria-label="Answer code">
+          </Select>
+          <Select className="ap-input is-auto" value={filters.code} onChange={set('code')} aria-label="Answer code">
             <option value="">Any answer</option>
             <option value="2">200s, fine</option>
             <option value="3">300s, moved</option>
             <option value="4">400s, refused</option>
             <option value="5">500s, broken</option>
-          </select>
+          </Select>
         </div>
       </div>
 
