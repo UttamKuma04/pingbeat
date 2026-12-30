@@ -1130,6 +1130,12 @@ html.lp-active {
   justify-content: space-between;
 }
 
+.lp-social {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
 @media (max-width: 900px) {
   .lp-end .lp-wrap {
     grid-template-columns: minmax(0, 1fr);

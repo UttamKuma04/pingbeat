@@ -42,6 +42,7 @@ const SCHEMA = {
       name: 'PingBEAT',
       url: 'https://pingbeat.in',
       logo: 'https://pingbeat.in/logo.svg',
+      sameAs: ['https://www.linkedin.com/company/pingbeat/'],
     },
     {
       '@type': 'FAQPage',
