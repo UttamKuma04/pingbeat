@@ -1,4 +1,24 @@
 {
+  "buildCommand": "npm run build",
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "pingbeat.vercel.app"
+        }
+      ],
+      "destination": "https://www.pingbeat.in/$1",
+      "permanent": true
+    },
+    {
+      "source": "/apm/docs",
+      "destination": "/apm/doc",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -72,16 +92,40 @@
       "destination": "https://api.pingbeat.in/api/$1"
     },
     {
-      "source": "/sitemap.xml",
-      "destination": "https://api.pingbeat.in/sitemap.xml"
+      "source": "/dashboard",
+      "destination": "/app.html"
     },
     {
-      "source": "/robots.txt",
-      "destination": "https://api.pingbeat.in/robots.txt"
+      "source": "/analytics",
+      "destination": "/app.html"
     },
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/apm",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/incidents",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/logs",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/status-pages",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/monitors/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/status/:slug",
+      "destination": "/status.html"
     }
   ]
 }

@@ -67,6 +67,7 @@ function Register() {
 
       <div className="st-or">Or use your Google account</div>
       <GoogleLoginButton onSuccess={enter} onError={setError} text="signup_with" />
+      <p className="st-aside"><Link to="/privacy">How we handle your data</Link></p>
     </AuthLayout>
   )
 }

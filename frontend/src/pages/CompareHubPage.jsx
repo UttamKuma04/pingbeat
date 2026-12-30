@@ -12,7 +12,7 @@ const SCHEMA = {
   '@type': 'CollectionPage',
   name: TITLE,
   description: DESCRIPTION,
-  url: 'https://pingbeat.in/compare',
+  url: 'https://www.pingbeat.in/compare',
 }
 
 const OTHERS = Object.entries(COMPETITORS)
@@ -59,8 +59,7 @@ function CompareHubPage() {
       <SeoHead
         title={TITLE}
         description={DESCRIPTION}
-        canonical="https://pingbeat.in/compare"
-        keywords="uptime monitoring comparison, PingBEAT vs UptimeRobot, PingBEAT vs Pingdom, PingBEAT vs Better Stack, uptime monitoring tools"
+        canonical="https://www.pingbeat.in/compare"
         jsonLd={SCHEMA}
       />
       <header className="st-top">

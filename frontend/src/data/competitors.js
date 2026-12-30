@@ -39,7 +39,6 @@ export const COMPETITORS = {
       'You’d rather keep the records on a server you own.',
     ],
     verdict: 'For a long list of sites that just need a yes or no, UptimeRobot’s free plan is hard to beat. Come here if you want to know why something failed and how fast your app answers.',
-    keywords: 'uptimerobot alternative, uptimerobot vs pingbeat, self-hosted uptimerobot alternative, uptimerobot free alternative',
   },
   pingdom: {
     name: 'Pingdom',
@@ -59,7 +58,6 @@ export const COMPETITORS = {
       'You want slow requests in your app and outages in one place.',
     ],
     verdict: 'Pingdom sees more, from more places, and charges for it. If you mostly need to hear that your site is down, you can do that here for nothing.',
-    keywords: 'pingdom alternative, pingdom vs pingbeat, free pingdom alternative, self-hosted pingdom, cheap pingdom alternative',
   },
   'better-stack': {
     name: 'Better Stack',
@@ -79,7 +77,6 @@ export const COMPETITORS = {
       'You don’t want to pay for each person.',
     ],
     verdict: 'If you have an on-call rota, use Better Stack. If a message in Slack is enough, PingBEAT does that without a bill.',
-    keywords: 'better stack alternative, better uptime alternative, better stack vs pingbeat, self-hosted better stack, free better stack alternative',
   },
   statuscake: {
     name: 'StatusCake',
@@ -98,7 +95,6 @@ export const COMPETITORS = {
       'You want to run it on your own server.',
     ],
     verdict: 'On the free plans the two are close: ten sites, every five minutes. StatusCake adds more kinds of check. PingBEAT adds a look inside your app.',
-    keywords: 'statuscake alternative, statuscake vs pingbeat, free statuscake alternative, self-hosted statuscake',
   },
   site24x7: {
     name: 'Site24x7',
@@ -118,7 +114,6 @@ export const COMPETITORS = {
       'You want to run it yourself.',
     ],
     verdict: 'Site24x7 does far more. That’s the reason to choose it, and also the reason not to.',
-    keywords: 'site24x7 alternative, site24x7 vs pingbeat, free site24x7 alternative, self-hosted site24x7',
   },
   checkly: {
     name: 'Checkly',
@@ -138,7 +133,6 @@ export const COMPETITORS = {
       'You want to run it yourself.',
     ],
     verdict: 'Checkly tests journeys. PingBEAT tests addresses. If a broken checkout button would cost you, Checkly is worth the scripting.',
-    keywords: 'checkly alternative, checkly vs pingbeat, free checkly alternative, self-hosted checkly',
   },
   freshping: {
     name: 'Freshping',
@@ -151,7 +145,6 @@ export const COMPETITORS = {
       'You’d like to be able to run your own copy, so that nobody can close it on you.',
     ],
     verdict: 'You’ll need to type your addresses in again, because there’s no importer. If you had more than ten, look at UptimeRobot’s free plan.',
-    keywords: 'freshping alternative, freshping shut down, freshping replacement, self-hosted freshping alternative',
     has: [],
   },
   hyperping: {
@@ -171,7 +164,6 @@ export const COMPETITORS = {
       'You want to run it on your own server.',
     ],
     verdict: 'The closest to PingBEAT in spirit. Hyperping checks faster and from more places. PingBEAT looks inside your app, and you can host it.',
-    keywords: 'hyperping alternative, hyperping vs pingbeat, free hyperping alternative, self-hosted hyperping',
   },
   signoz: {
     name: 'SigNoz',
@@ -191,7 +183,6 @@ export const COMPETITORS = {
       'You want something small.',
     ],
     verdict: 'They answer different questions. SigNoz tells you why a request was slow. PingBEAT tells you the site is down. Plenty of teams would want both.',
-    keywords: 'signoz alternative, signoz vs pingbeat, pingbeat vs signoz, signoz uptime monitoring',
   },
   sentry: {
     name: 'Sentry',
@@ -211,7 +202,6 @@ export const COMPETITORS = {
       'You need to hear when the site is so broken it can’t report an error.',
     ],
     verdict: 'Keep Sentry for errors. It can’t hear from an app that isn’t running at all, and that’s the moment PingBEAT is for.',
-    keywords: 'sentry alternative, sentry vs pingbeat, pingbeat vs sentry, uptime monitoring vs sentry, sentry uptime monitoring',
   },
   netdata: {
     name: 'Netdata',
@@ -231,7 +221,6 @@ export const COMPETITORS = {
       'You don’t want to install anything on a server.',
     ],
     verdict: 'Netdata watches the machine. PingBEAT watches what your visitors see. A healthy server can still serve a broken page.',
-    keywords: 'netdata alternative, netdata vs pingbeat, pingbeat vs netdata, netdata uptime checks',
   },
   datadog: {
     name: 'Datadog',
@@ -251,6 +240,5 @@ export const COMPETITORS = {
       'You want to run it yourself.',
     ],
     verdict: 'If you need Datadog, you probably know already. If you’re only there for uptime checks, it’s a lot of tool to pay for.',
-    keywords: 'free datadog alternative, datadog vs pingbeat, self-hosted datadog alternative, cheap datadog alternative',
   },
 }

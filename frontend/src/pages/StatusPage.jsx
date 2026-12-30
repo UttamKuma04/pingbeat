@@ -111,7 +111,7 @@ function StatusPage() {
     return <div className="lp st-status"><main className="st-status-body"><p role="status">Loading…</p></main></div>
   }
 
-  const canonical = `https://pingbeat.in/status/${slug}`
+  const canonical = `https://www.pingbeat.in/status/${slug}`
   const description = `Whether ${data.title} is working right now, and how it has been doing lately.`
   const [tone, line] = headline(data.monitors)
   const checked = data.monitors.map((m) => m.last_checked).filter(Boolean).sort().pop()
@@ -129,7 +129,7 @@ function StatusPage() {
           name: `${data.title} status`,
           description,
           url: canonical,
-          isPartOf: { '@type': 'WebSite', name: 'PingBEAT', url: 'https://pingbeat.in' },
+          isPartOf: { '@type': 'WebSite', name: 'PingBEAT', url: 'https://www.pingbeat.in' },
         }}
       />
       <header className={`st-status-now is-${tone}`}>

@@ -4,6 +4,7 @@ import SeoHead from '../components/SeoHead'
 import SiteShell from '../components/site/SiteShell'
 import NotFoundPage from './NotFoundPage'
 import { CHECKED, COMPETITORS, NEEDS, PINGBEAT } from '../data/competitors'
+import { DETAILS } from '../data/comparisonDetails'
 
 const PREFIX = 'pingbeat-vs-'
 
@@ -37,11 +38,11 @@ function ComparePage() {
   }
 
   const { name } = other
-  const title = other.closed ? `${name} has closed. Is PingBEAT a fit?` : `PingBEAT vs ${name}`
+  const title = other.closed ? `${name} has closed. Is PingBEAT a fit?` : `PingBEAT vs ${name}: price, checks and which to pick`
   const description = other.closed
     ? `${other.description} What PingBEAT does the same, what it doesn’t, and where else to look.`
     : `PingBEAT and ${name} side by side: price, how often they check, what each one does, and when to pick ${name} instead.`
-  const canonical = `https://pingbeat.in/compare/pingbeat-vs-${slug}`
+  const canonical = `https://www.pingbeat.in/compare/pingbeat-vs-${slug}`
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -51,8 +52,8 @@ function ComparePage() {
     breadcrumb: {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://pingbeat.in' },
-        { '@type': 'ListItem', position: 2, name: 'Compare', item: 'https://pingbeat.in/compare' },
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.pingbeat.in' },
+        { '@type': 'ListItem', position: 2, name: 'Compare', item: 'https://www.pingbeat.in/compare' },
         { '@type': 'ListItem', position: 3, name: `PingBEAT vs ${name}`, item: canonical },
       ],
     },
@@ -60,7 +61,7 @@ function ComparePage() {
 
   return (
     <SiteShell>
-      <SeoHead title={title} description={description} canonical={canonical} keywords={other.keywords} jsonLd={schema} />
+      <SeoHead title={title} description={description} canonical={canonical} jsonLd={schema} />
 
       <header className="st-top">
         <div className="lp-wrap">
@@ -115,6 +116,14 @@ function ComparePage() {
           </div>
         </section>
       )}
+
+      <section className="lp-section">
+        <div className="lp-wrap st-prose">
+          {DETAILS[slug].map(([heading, body]) => (
+            <div key={heading}><h2>{heading}</h2><div><p>{body}</p></div></div>
+          ))}
+        </div>
+      </section>
 
       <section className="lp-section is-mint">
         <div className="lp-wrap st-verdict">

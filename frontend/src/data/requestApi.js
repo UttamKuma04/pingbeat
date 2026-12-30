@@ -1,7 +1,7 @@
 // What the setup guide shows: code to copy, and the request-timing API itself.
 export const INGEST_URL = 'https://api.pingbeat.in/api/apm/ingest/'
-export const SDK_PY_URL = 'https://pingbeat.in/sdk/pingbeat_sdk.py'
-export const SDK_JS_URL = 'https://pingbeat.in/sdk/pingbeat_sdk.js'
+export const SDK_PY_URL = 'https://www.pingbeat.in/sdk/pingbeat_sdk.py'
+export const SDK_JS_URL = 'https://www.pingbeat.in/sdk/pingbeat_sdk.js'
 
 // Old timestamps fall outside the dashboard's range, so a copied example has to
 // carry a recent one or it would seem not to work.

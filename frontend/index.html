@@ -6,33 +6,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy." />
-    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#10211b" />
-    <link rel="canonical" href="https://pingbeat.in/" />
-    
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://pingbeat.in/" />
-    <meta property="og:title" content="PingBEAT: uptime monitoring, alerts and status pages" />
-    <meta property="og:description" content="PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy." />
-    <meta property="og:image" content="https://pingbeat.in/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:alt" content="PingBEAT: uptime monitoring, alerts and status pages" />
-    <meta property="og:site_name" content="PingBEAT" />
-    <meta property="og:locale" content="en_US" />
-
-    <!-- Twitter -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://pingbeat.in/" />
-    <meta name="twitter:title" content="PingBEAT: uptime monitoring, alerts and status pages" />
-    <meta name="twitter:description" content="PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy." />
-    <meta name="twitter:image" content="https://pingbeat.in/og-image.png" />
-    <meta name="twitter:image:alt" content="PingBEAT: uptime monitoring, alerts and status pages" />
-
-    <title>PingBEAT: uptime monitoring, alerts and status pages</title>
+    <!--page-head-->
+    <title>PingBEAT</title>
+    <!--/page-head-->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!--
@@ -51,43 +28,39 @@
       <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
     </noscript>
 
-    <!--
-      Site-level structured data, kept static so crawlers that do not execute
-      JavaScript still see it. Per-page JSON-LD is injected by SeoHead under the
-      id "seo-jsonld-schema" and does not touch this block.
-    -->
+    <!-- About the site as a whole. SeoHead adds a second block about the page. -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "Organization",
-          "@id": "https://pingbeat.in/#organization",
+          "@id": "https://www.pingbeat.in/#organization",
           "name": "PingBEAT",
-          "url": "https://pingbeat.in/",
-          "logo": "https://pingbeat.in/logo.svg",
+          "url": "https://www.pingbeat.in/",
+          "logo": "https://www.pingbeat.in/logo.svg",
           "sameAs": ["https://www.linkedin.com/company/pingbeat/"],
           "description": "Uptime monitoring, alerts and status pages for websites and APIs."
         },
         {
           "@type": "WebSite",
-          "@id": "https://pingbeat.in/#website",
+          "@id": "https://www.pingbeat.in/#website",
           "name": "PingBEAT",
-          "url": "https://pingbeat.in/",
-          "publisher": { "@id": "https://pingbeat.in/#organization" },
+          "url": "https://www.pingbeat.in/",
+          "publisher": { "@id": "https://www.pingbeat.in/#organization" },
           "inLanguage": "en-US"
-        },
-        {
-          "@type": "SoftwareApplication",
-          "name": "PingBEAT",
-          "applicationCategory": "DeveloperApplication",
-          "operatingSystem": "Web",
-          "url": "https://pingbeat.in/",
-          "publisher": { "@id": "https://pingbeat.in/#organization" },
-          "description": "PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy."
         }
       ]
     }
+    </script>
+    <script>
+      // The page arrives already written out for someone who isn't signed in.
+      try {
+        if (localStorage.getItem('access_token')) {
+          if (location.pathname === '/') location.replace('/dashboard')
+          else document.documentElement.classList.add('is-known')
+        }
+      } catch (e) {}
     </script>
   </head>
   <body>

@@ -24,4 +24,4 @@ function subscribe(listener) {
   }
 }
 
-export const useConsent = () => useSyncExternalStore(subscribe, readConsent)
+export const useConsent = () => useSyncExternalStore(subscribe, readConsent, () => null)

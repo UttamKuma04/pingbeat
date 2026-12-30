@@ -102,7 +102,7 @@ function ApmSdkDocs() {
       <SeoHead
         title="Setup guide: time the requests in your app | PingBEAT"
         description="Add one file to a Django, FastAPI, Flask or Express app and see how long each request takes and how often it fails."
-        canonical="https://pingbeat.in/apm/doc"
+        canonical="https://www.pingbeat.in/apm/doc"
         jsonLd={HOW_TO}
       />
       <div className="lp-wrap st-docs">

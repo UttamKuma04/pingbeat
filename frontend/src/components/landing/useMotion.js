@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 const QUERY = '(prefers-reduced-motion: reduce)'
 
 export function useReducedMotion() {
-  const [reduced, setReduced] = useState(() => window.matchMedia(QUERY).matches)
+  const [reduced, setReduced] = useState(() => !import.meta.env.SSR && window.matchMedia(QUERY).matches)
 
   useEffect(() => {
     const mq = window.matchMedia(QUERY)
@@ -20,7 +20,7 @@ export function useReducedMotion() {
 export function useOnScreen(margin = '0px') {
   const ref = useRef(null)
   const [inView, setInView] = useState(false)
-  const [tabVisible, setTabVisible] = useState(() => !document.hidden)
+  const [tabVisible, setTabVisible] = useState(() => import.meta.env.SSR || !document.hidden)
 
   useEffect(() => {
     if (!ref.current) return undefined

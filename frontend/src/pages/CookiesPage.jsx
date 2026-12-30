@@ -1,4 +1,5 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import SeoHead from '../components/SeoHead'
 import { CookieButtons } from '../components/site/CookieNotice'
 import SiteShell from '../components/site/SiteShell'
@@ -18,7 +19,7 @@ function CookiesPage() {
       <SeoHead
         title="Cookies | PingBEAT"
         description="What PingBEAT stores in your browser, why, and how to change your mind."
-        canonical="https://pingbeat.in/cookies"
+        canonical="https://www.pingbeat.in/cookies"
       />
       <header className="st-top">
         <div className="lp-wrap">
@@ -47,7 +48,8 @@ function CookiesPage() {
           <h2>Strictly necessary, always on</h2>
           <Terms rows={NEEDED} />
           <p style={{ marginTop: '2rem', maxWidth: '40rem' }}>
-            We also count page views with Vercel, which hosts this site. That doesn’t use cookies.
+            We also count page views with Vercel, which hosts this site. That doesn’t use cookies.{' '}
+            <Link to="/privacy">Everything else we keep</Link>
           </p>
         </div>
       </section>

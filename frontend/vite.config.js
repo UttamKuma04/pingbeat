@@ -6,6 +6,8 @@ const apiProxyTarget =
 
 export default defineConfig({
   plugins: [react()],
+  // Everything goes into the one file that scripts/prerender.mjs loads.
+  ssr: { noExternal: true },
   server: {
     host: '0.0.0.0',
     port: 5173,

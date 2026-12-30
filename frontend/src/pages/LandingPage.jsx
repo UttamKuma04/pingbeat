@@ -8,7 +8,7 @@ import RequestSwarm from '../components/landing/RequestSwarm'
 import StatusSpecimen from '../components/landing/StatusSpecimen'
 import SiteShell, { Closing } from '../components/site/SiteShell'
 
-const TITLE = 'PingBEAT: uptime monitoring, alerts and status pages'
+const TITLE = 'PingBEAT: free uptime monitoring, alerts and status pages'
 const DESCRIPTION =
   'PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy.'
 
@@ -19,7 +19,7 @@ const SCHEMA = {
   name: 'PingBEAT',
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'Web',
-  url: 'https://pingbeat.in/',
+  url: 'https://www.pingbeat.in/',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   description: DESCRIPTION,
 }
@@ -87,7 +87,7 @@ const EXTRAS = [
 function LandingPage() {
   return (
     <SiteShell home>
-      <SeoHead title={TITLE} description={DESCRIPTION} canonical="https://pingbeat.in/" jsonLd={SCHEMA} />
+      <SeoHead title={TITLE} description={DESCRIPTION} canonical="https://www.pingbeat.in/" jsonLd={SCHEMA} />
 
       <header className="lp-hero">
         <BeatWall>
@@ -113,7 +113,8 @@ function LandingPage() {
             <h2>You decide what “working” means.</h2>
             <p>
               A page can load and still be broken. So a check can look for a phrase and time the answer as well as
-              see that the page is there. Click anything underlined to change it.
+              see that the page is there. Click anything underlined to change it. It works for{' '}
+              <Link to="/free-uptime-monitoring">websites</Link> and <Link to="/api-monitoring">APIs</Link>.
             </p>
           </div>
           <CheckSentence />
@@ -142,7 +143,7 @@ function LandingPage() {
               the link. The page updates from the same checks you see, so there’s nothing to write at three in
               the morning.
             </p>
-            <p>You can also keep a page private until it’s ready.</p>
+            <p>You can also keep a page private until it’s ready. <Link to="/status-page">More about status pages</Link></p>
           </div>
           <StatusSpecimen />
         </div>

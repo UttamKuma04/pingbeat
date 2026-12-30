@@ -91,7 +91,7 @@ export default function RequestSwarm() {
                 transitionDelay: `${(i % 40) * 9}ms`,
               }}
             >
-              <title>{d.ms} ms</title>
+              <title>{`${d.ms} ms`}</title>
             </circle>
           ))}
           <line x1="0" x2={W} y1={H - 1} y2={H - 1} className="lp-swarm-axis" />

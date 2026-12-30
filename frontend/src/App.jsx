@@ -21,6 +21,10 @@ import AboutPage from './pages/AboutPage'
 import ComparePage from './pages/ComparePage'
 import CompareHubPage from './pages/CompareHubPage'
 import CookiesPage from './pages/CookiesPage'
+import ContactPage from './pages/ContactPage'
+import PrivacyPage from './pages/PrivacyPage'
+import TopicPage from './pages/TopicPage'
+import { TOPICS } from './data/topics'
 import NotFoundPage from './pages/NotFoundPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import CookieNotice from './components/site/CookieNotice'
@@ -33,115 +37,118 @@ function HomeRoute() {
   return isAuthenticated ? <Navigate to="/dashboard" replace /> : <LandingPage />
 }
 
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/status/:slug" element={<StatusPage />} />
+      <Route path="/about" element={<AboutPage />} />
+      {/* SEO: Comparison pages — highest-intent traffic */}
+      <Route path="/compare" element={<CompareHubPage />} />
+      {/* A route parameter has to fill the whole segment, so ComparePage takes
+          "pingbeat-vs-pingdom" apart itself. */}
+      <Route path="/compare/:page" element={<ComparePage />} />
+      <Route path="/cookies" element={<CookiesPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      {Object.keys(TOPICS).map((slug) => <Route key={slug} path={`/${slug}`} element={<TopicPage slug={slug} />} />)}
+      <Route path="/" element={<HomeRoute />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute title="Monitors">
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/analytics"
+        element={
+          <ProtectedRoute title="Trends">
+            <Analytics />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/apm/doc"
+        element={<ApmSdkDocs />}
+      />
+      <Route path="/apm/docs" element={<Navigate to="/apm/doc" replace />} />
+      <Route
+        path="/apm"
+        element={
+          <ProtectedRoute title="Requests">
+            <ApmDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/incidents"
+        element={
+          <ProtectedRoute title="Incidents">
+            <IncidentsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/logs"
+        element={
+          <ProtectedRoute title="Check log">
+            <LogsExplorer />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute title="Settings">
+            <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/status-pages"
+        element={
+          <ProtectedRoute title="Status pages">
+            <StatusPageManager />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/monitors/new"
+        element={
+          <ProtectedRoute title="New monitor">
+            <CreateMonitor key="new" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/monitors/:id"
+        element={
+          <ProtectedRoute title="Monitor">
+            <MonitorDetail />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/monitors/:id/edit"
+        element={
+          <ProtectedRoute title="Edit monitor">
+            <CreateMonitor key="edit" />
+          </ProtectedRoute>
+        }
+      />
+      {/* The build writes this one to 404.html, which the host sends with a real 404. */}
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/status/:slug" element={<StatusPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        {/* SEO: Comparison pages — highest-intent traffic */}
-        <Route path="/compare" element={<CompareHubPage />} />
-        {/* A route parameter has to fill the whole segment, so ComparePage takes
-            "pingbeat-vs-pingdom" apart itself. */}
-        <Route path="/compare/:page" element={<ComparePage />} />
-        <Route path="/cookies" element={<CookiesPage />} />
-        <Route path="/" element={<HomeRoute />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute title="Monitors">
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/analytics"
-          element={
-            <ProtectedRoute title="Trends">
-              <Analytics />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/apm/doc"
-          element={<ApmSdkDocs />}
-        />
-        <Route path="/apm/docs" element={<Navigate to="/apm/doc" replace />} />
-        <Route
-          path="/apm"
-          element={
-            <ProtectedRoute title="Requests">
-              <ApmDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/incidents"
-          element={
-            <ProtectedRoute title="Incidents">
-              <IncidentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/logs"
-          element={
-            <ProtectedRoute title="Check log">
-              <LogsExplorer />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <ProtectedRoute title="Settings">
-              <SettingsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/status-pages"
-          element={
-            <ProtectedRoute title="Status pages">
-              <StatusPageManager />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/monitors/new"
-          element={
-            <ProtectedRoute title="New monitor">
-              <CreateMonitor key="new" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/monitors/:id"
-          element={
-            <ProtectedRoute title="Monitor">
-              <MonitorDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/monitors/:id/edit"
-          element={
-            <ProtectedRoute title="Edit monitor">
-              <CreateMonitor key="edit" />
-            </ProtectedRoute>
-          }
-        />
-        {/*
-          Unknown URLs render a real 404 page carrying "noindex" rather than
-          redirecting to "/". Vercel serves index.html with a 200 for every
-          path, so a redirect made every typo'd or stale URL look like a
-          duplicate of the landing page (a soft 404 in Search Console); the
-          noindex page is what tells crawlers to drop the URL instead.
-        */}
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AppRoutes />
       <CookieNotice />
       <VercelAnalytics />
     </BrowserRouter>

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import BrandLogo from '../BrandLogo'
+import { TOPICS } from '../../data/topics'
 import '../../pages/landing.css'
 import '../../pages/site.css'
 
@@ -15,6 +16,7 @@ function SiteShell({ home = false, children }) {
 
   useEffect(() => {
     document.documentElement.classList.add('lp-active')
+    document.documentElement.classList.remove('is-known')
     return () => document.documentElement.classList.remove('lp-active')
   }, [])
 
@@ -59,9 +61,13 @@ function SiteShell({ home = false, children }) {
         <div className="lp-wrap">
           <p>© {new Date().getFullYear()} PingBEAT</p>
           <nav aria-label="Footer">
+            {Object.entries(TOPICS).map(([slug, { link }]) => <Link key={slug} to={`/${slug}`}>{link}</Link>)}
+            <i aria-hidden="true" />
             <Link to="/about">About</Link>
             <Link to="/apm/doc">Setup guide</Link>
             <Link to="/compare">Compare</Link>
+            <Link to="/contact">Contact</Link>
+            <Link to="/privacy">Privacy</Link>
             <Link to="/cookies">Cookies</Link>
             {!signedIn && <Link to="/login">Sign in</Link>}
             {!signedIn && <Link to="/register">Create an account</Link>}

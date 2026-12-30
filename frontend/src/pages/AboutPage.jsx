@@ -38,10 +38,10 @@ const SCHEMA = {
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': 'https://pingbeat.in/#organization',
+      '@id': 'https://www.pingbeat.in/#organization',
       name: 'PingBEAT',
-      url: 'https://pingbeat.in',
-      logo: 'https://pingbeat.in/logo.svg',
+      url: 'https://www.pingbeat.in',
+      logo: 'https://www.pingbeat.in/logo.svg',
       sameAs: ['https://www.linkedin.com/company/pingbeat/'],
     },
     {
@@ -55,10 +55,9 @@ function AboutPage() {
   return (
     <SiteShell>
       <SeoHead
-        title="About PingBEAT"
+        title="About PingBEAT, free website and API monitoring"
         description="What PingBEAT does, what it leaves out, and what happens each time it checks your site."
-        canonical="https://pingbeat.in/about"
-        keywords="about PingBEAT, uptime monitoring, self-hosted uptime monitoring, website monitoring, status pages"
+        canonical="https://www.pingbeat.in/about"
         jsonLd={SCHEMA}
       />
 

@@ -1127,7 +1127,37 @@ html.lp-active {
 }
 
 .lp-footer .lp-wrap {
+  flex-wrap: nowrap;
   justify-content: space-between;
+}
+
+.lp-footer p {
+  flex: none;
+}
+
+.lp-footer nav {
+  justify-content: flex-end;
+}
+
+/* Starts a new line of links. */
+.lp-footer nav > i {
+  flex-basis: 100%;
+}
+
+@media (max-width: 1060px) {
+  .lp-footer .lp-wrap {
+    flex-direction: column-reverse;
+    gap: 1.5rem;
+  }
+
+  .lp-footer nav {
+    justify-content: flex-start;
+  }
+}
+
+/* The page arrives with "Sign in" on it, which is wrong for a moment if they already are. */
+.is-known .lp-nav-account {
+  visibility: hidden;
 }
 
 .lp-social {
