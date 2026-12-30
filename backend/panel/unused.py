@@ -17,12 +17,12 @@ AT_ONCE = 500
 def unproven():
     """Password accounts with nothing in them that were never opened again after the first day.
 
-    Google has checked the address of anyone who signs in with it, so they're left out.
+    Anyone who has shown the address is theirs, with a code or with Google, is left out.
     """
     with_google = Activity.objects.filter(user=OuterRef('pk'), what='Signed in with Google')
     return User.objects.filter(
         Q(contact__last_seen_at__isnull=True) | Q(contact__last_seen_at__lt=F('date_joined') + timedelta(days=1)),
-        ~Exists(with_google),
+        ~Exists(with_google), confirmed_email__isnull=True,
         monitors__isnull=True, apm_applications__isnull=True, status_pages__isnull=True,
         panel_admin__isnull=True, is_staff=False, is_superuser=False,
     ).exclude(password__startswith=UNUSABLE_PASSWORD_PREFIX)

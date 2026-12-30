@@ -16,7 +16,12 @@ from monitoring.tasks import _send_apm_slow_endpoint_email, send_monitor_alert
 from panel.campaigns import send_one
 from panel.models import Campaign
 
-from .tasks import send_registration_confirmation_email
+from . import codes, robots
+from .models import ConfirmedEmail
+from .tasks import send_code_email, send_registration_confirmation_email
+from .testing import confirm, last_code, proof
+
+PASSWORD = 'plum-harbour-91'
 
 
 @override_settings(
@@ -24,24 +29,52 @@ from .tasks import send_registration_confirmation_email
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     BREVO_API_KEY=None,
     GOOGLE_CLIENT_ID='us',
+    CELERY_TASK_ALWAYS_EAGER=True,
+    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'],  # quick, so the tests are too
 )
-class NameTests(TestCase):
+class AccountCase(TestCase):
     def setUp(self):
         cache.clear()
         # The welcome email is sent by hand here, not through the queue.
         queue = mock.patch('accounts.views.send_registration_confirmation_email.delay')
         self.queued = queue.start()
         self.addCleanup(queue.stop)
+        # These tests come from one address, which would run into the limit.
+        for limit in ('AuthRateThrottle', 'CodeRateThrottle'):
+            allow = mock.patch(f'accounts.views.{limit}.allow_request', return_value=True)
+            allow.start()
+            self.addCleanup(allow.stop)
+
+    def post(self, path, **data):
+        return APIClient().post(f'/api/{path}/', data, format='json')
+
+    def ask(self, **more):
+        """Fills in the sign-up form, and stops at the code."""
+        return self.post('register', **{
+            'email': 'uttam.kumar@example.com', 'password': PASSWORD, 'password2': PASSWORD, 'website': '', 'proof': proof(), **more,
+        })
 
     def sign_up(self, **more):
-        return APIClient().post('/api/register/', {
-            'email': 'uttam.kumar@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1', 'website': '', **more,
-        }, format='json')
+        reply = self.ask(**more)
+        return confirm(APIClient(), reply) if reply.status_code == 202 else reply
 
-    def google(self, **more):
+    def sign_in(self, email='uttam.kumar@example.com', password=PASSWORD, **more):
+        return self.post('login', **{'email': email, 'password': password, 'proof': proof(), **more})
+
+    def google(self, path='google-login', data=None, **more):
         said = {'aud': 'us', 'email_verified': 'true', 'email': 'uttam.kumar@example.com', **more}
         with mock.patch('accounts.views.requests.get', return_value=SimpleNamespace(status_code=200, json=lambda: said)):
-            return APIClient().post('/api/google-login/', {'credential': 'x'})
+            return self.post(path, credential='x', **(data or {}))
+
+    def google_sign_up(self, name='', agree=True, **more):
+        return self.google('google-signup', {'first_name': name, 'agree': agree, 'proof': proof()}, **more)
+
+    def old_account(self, email='uttam.kumar@example.com', password=PASSWORD):
+        """From before we asked anyone to confirm."""
+        return User.objects.create_user(email, email, password)
+
+
+class NameTests(AccountCase):
 
     def every_email(self, user):
         mail.outbox.clear()
@@ -75,7 +108,7 @@ class NameTests(TestCase):
     def test_bots_that_fill_the_hidden_box_or_skip_the_form_get_no_account(self):
         for caught in ('https://spam.example', ' ', None):
             self.assertEqual(self.sign_up(website=caught).status_code, 400)
-        reply = APIClient().post('/api/register/', {'email': 'a@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1'})
+        reply = self.post('register', email='a@example.com', password=PASSWORD, password2=PASSWORD, proof=proof())
         self.assertIn('Reload the page', reply.data['detail'])
         self.assertFalse(User.objects.exists())
         self.assertEqual(self.sign_up().status_code, 201)
@@ -91,7 +124,7 @@ class NameTests(TestCase):
     def test_only_addresses_we_know_are_theirs_get_a_welcome(self):
         self.sign_up()
         self.queued.assert_not_called()
-        self.google(email='someone@example.com')
+        self.google_sign_up(email='someone@example.com')
         self.google(email='someone@example.com')
         self.queued.assert_called_once_with(User.objects.get(username='someone@example.com').pk)
 
@@ -110,6 +143,7 @@ class NameTests(TestCase):
         self.assertEqual(User.objects.get().first_name, 'Uttam')
 
     def test_google_name_we_cant_use_doesnt_stop_anyone(self):
+        self.google_sign_up()
         for odd in (None, '', 'x' * 60, 'visit evil.com'):
             self.assertEqual(self.google(given_name=odd).status_code, 200)
             self.assertEqual(User.objects.get().first_name, '')
@@ -138,6 +172,173 @@ class NameTests(TestCase):
         before = User.objects.get()
         self.assertEqual((before.pk, before.email, before.username, before.is_superuser, before.date_joined),
                          (user.pk, 'a@example.com', 'a@example.com', False, user.date_joined))
+
+
+class GoogleTests(AccountCase):
+    def test_signing_in_never_makes_an_account(self):
+        reply = self.google(given_name='Uttam')
+        self.assertEqual(reply.status_code, 404)
+        self.assertEqual((reply.data['no_account'], reply.data['email'], reply.data['first_name']), (True, 'uttam.kumar@example.com', 'Uttam'))
+        self.assertFalse(User.objects.exists())
+
+    def test_signing_up_takes_a_yes_and_the_robot_check(self):
+        self.assertEqual(self.google_sign_up(agree=False).status_code, 400)
+        self.assertEqual(self.google_sign_up(agree='true').status_code, 400)
+        self.assertEqual(self.google_sign_up(name='evil.com').status_code, 400)
+        self.assertEqual(self.google('google-signup', {'agree': True}).status_code, 400)
+        self.assertFalse(User.objects.exists())
+        reply = self.google_sign_up(name='Uttam')
+        self.assertEqual((reply.status_code, reply.data['user']['first_name']), (201, 'Uttam'))
+        self.assertEqual(self.google().status_code, 200)
+        self.assertEqual(self.google_sign_up().status_code, 200)
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_what_google_has_to_say(self):
+        self.google_sign_up()
+        for said in ({'aud': 'them'}, {'email_verified': 'false'}, {'email': 'nope'}):
+            self.assertEqual(self.google(**said).status_code, 400, said)
+        self.assertEqual(self.post('google-login', credential={'a': 1}).status_code, 400)
+
+    def test_the_real_owner_locks_out_whoever_used_their_address(self):
+        user = self.old_account()
+        theirs = str(RefreshToken.for_user(user))
+        self.assertEqual(self.google().status_code, 200)
+        self.assertEqual(self.sign_in().status_code, 401)
+        self.assertEqual(self.post('token/refresh', refresh=theirs).status_code, 401)
+
+    def test_a_confirmed_password_survives_google(self):
+        self.sign_up()
+        self.google()
+        self.assertIn('access', self.sign_in().data)
+
+    def test_a_closed_account_stays_closed(self):
+        self.google_sign_up()
+        User.objects.update(is_active=False)
+        self.assertEqual(self.google().status_code, 403)
+        self.assertEqual(self.ask().status_code, 400)
+
+
+class CodeTests(AccountCase):
+    def test_no_account_until_the_code(self):
+        reply = self.ask(first_name='Uttam Kumar')
+        self.assertEqual((reply.status_code, set(reply.data)), (202, {'waiting', 'email'}))
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(self.sign_in().status_code, 401)
+        text = mail.outbox[0].body
+        self.assertIn('Hello Uttam,', text)
+        self.assertIn(last_code(), text)
+        self.assertNotIn('http', text)
+        self.assertNotIn('href="http', mail.outbox[0].alternatives[0][0])
+
+        done = confirm(APIClient(), reply)
+        self.assertEqual((done.status_code, done.data['user']['first_name']), (201, 'Uttam Kumar'))
+        self.assertTrue(done.data['tokens']['access'])
+        self.assertIn('access', self.sign_in().data)
+        self.assertEqual(confirm(APIClient(), reply).status_code, 400)
+
+    def test_five_guesses(self):
+        reply = self.ask()
+        wrong = f'{(int(last_code()) + 1) % 1_000_000:06d}'
+        for _ in range(codes.TRIES):
+            self.assertIn('isn’t right', confirm(APIClient(), reply, code=wrong).data['detail'])
+        self.assertIn('Too many', confirm(APIClient(), reply).data['detail'])
+        self.assertIn('run out', confirm(APIClient(), reply).data['detail'])
+        self.assertFalse(User.objects.exists())
+
+    def test_nonsense_codes(self):
+        for waiting, code in ((None, None), ('x' * 43, '123456'), ({'a': 1}, ['1']), ('\0', '٣')):
+            self.assertEqual(self.post('confirm-email', waiting=waiting, code=code).status_code, 400)
+        reply = self.ask()
+        for code in ('', None, '٣٣٣٣٣٣', {'a': 1}):
+            self.assertEqual(confirm(APIClient(), reply, code=code).status_code, 400)
+
+    def test_a_code_belongs_to_one_sign_up(self):
+        first = self.ask(email='a@example.com')
+        code = last_code()
+        second = self.ask(email='b@example.com')
+        if code != last_code():
+            self.assertEqual(confirm(APIClient(), second, code=code).status_code, 400)
+        self.assertEqual(confirm(APIClient(), first, code=f' {code[:3]} {code[3:]} ').data['user']['email'], 'a@example.com')
+
+    def test_how_many_go_out(self):
+        for _ in range(codes.EACH_ADDRESS):
+            self.assertEqual(self.ask().status_code, 202)
+        self.assertEqual(self.ask().status_code, 429)
+        with mock.patch('accounts.codes.ALL_HOUR', codes.EACH_ADDRESS + 1):
+            self.assertEqual(self.ask(email='b@example.com').status_code, 202)
+            self.assertEqual(self.ask(email='c@example.com').status_code, 503)
+        self.assertEqual(len(mail.outbox), codes.EACH_ADDRESS + 1)
+
+    def test_an_old_account_is_asked_once(self):
+        user = self.old_account()
+        old = str(RefreshToken.for_user(user))
+        self.assertEqual(self.post('token/refresh', refresh=old).status_code, 401)
+        self.assertEqual(self.sign_in(password='wrong').status_code, 401)
+        self.assertEqual(len(mail.outbox), 0)
+        reply = self.sign_in()
+        self.assertEqual(set(reply.data), {'waiting', 'email'})
+        done = confirm(APIClient(), reply)
+        self.assertEqual(done.status_code, 200)
+        self.assertEqual(self.post('token/refresh', refresh=done.data['tokens']['refresh']).status_code, 200)
+        self.assertIn('access', self.sign_in().data)
+
+    def test_the_owner_can_claim_an_address_a_bot_used(self):
+        user = self.old_account(password='bot-password-77')
+        self.assertEqual(self.sign_up(first_name='Uttam').data['user']['id'], user.pk)
+        self.assertEqual(self.sign_in(password='bot-password-77').status_code, 401)
+        self.assertIn('access', self.sign_in().data)
+        self.assertIn('already exists', str(self.ask().data))
+
+    def test_weak_passwords(self):
+        for weak in ('short1', '1234567890', 'password', 'uttam.kumar@example.com'):
+            self.assertEqual(self.ask(password=weak, password2=weak).status_code, 400, weak)
+        self.assertEqual(mail.outbox, [])
+
+
+class RobotTests(AccountCase):
+    def test_everything_needs_an_answer(self):
+        self.sign_up()
+        for bad in (None, '', 'x', 'x:1', {'a': 1}, proof()[:-1] + 'x', robots.puzzle()['puzzle'] + ':0' * 300):
+            for reply in (self.ask(email='b@example.com', proof=bad), self.sign_in(proof=bad)):
+                self.assertEqual(reply.status_code, 400, bad)
+                self.assertIn('Reload the page', reply.data['detail'])
+
+    def test_an_answer_works_once_and_not_for_long(self):
+        self.sign_up()
+        answer = proof()
+        self.assertIn('access', self.sign_in(proof=answer).data)
+        self.assertEqual(self.sign_in(proof=answer).status_code, 400)
+        answer = proof()
+        with mock.patch('accounts.robots.LASTS', -1):
+            self.assertEqual(self.sign_in(proof=answer).status_code, 400)
+
+    def test_the_puzzle_isnt_kept_by_anything_in_between(self):
+        reply = APIClient().get('/api/robot-check/')
+        self.assertEqual((reply.status_code, reply['Cache-Control'], reply.data['zeros']), (200, 'no-store', robots.ZEROS))
+
+    def test_ten_wrong_passwords(self):
+        self.sign_up()
+        for email in ('uttam.kumar@example.com', 'nobody@example.com'):
+            for _ in range(10):
+                self.assertEqual(self.sign_in(email, 'wrong').status_code, 401)
+            self.assertEqual(self.sign_in(email.upper()).status_code, 429)
+        self.assertEqual(self.google().status_code, 200)
+
+
+class KnownPeopleTests(AccountCase):
+    def test_who_is_spared_a_code(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from panel.models import Activity
+        bot, watcher, google, both = (self.old_account(f'{name}@example.com') for name in ('bot', 'watcher', 'google', 'both'))
+        Monitor.objects.create(user=watcher, name='Shop', url='https://example.com')
+        User.objects.filter(pk=google.pk).update(password='!x')
+        for _ in range(2):
+            Activity.objects.create(user=both, what='Signed in with Google')
+        import_module('accounts.migrations.0002_known_people').confirm(apps, None)
+        self.assertEqual(set(ConfirmedEmail.objects.values_list('user__email', flat=True)), {'watcher@example.com', 'google@example.com', 'both@example.com'})
 
 
 @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', BREVO_API_KEY=None)

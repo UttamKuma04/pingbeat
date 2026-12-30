@@ -205,17 +205,24 @@ sequenceDiagram
     participant DB as Database
 
     alt email registration
-        Client->>Accounts: POST /api/register/
-        Accounts->>DB: create User
+        Client->>Accounts: POST /api/register/ with a robot-check answer
+        Accounts-->>Client: waiting id, and a code by email
+        Client->>Accounts: POST /api/confirm-email/ with the code
+        Accounts->>DB: create User and ConfirmedEmail
         Accounts-->>Client: user and JWT tokens
     else email login
-        Client->>Accounts: POST /api/login/
+        Client->>Accounts: POST /api/login/ with a robot-check answer
         Accounts->>DB: find User by email
-        Accounts-->>Client: JWT tokens
+        Accounts-->>Client: JWT tokens, or a waiting id if the email was never confirmed
     else Google login
         Client->>Accounts: POST /api/google-login/
         Accounts->>Google: verify ID token
-        Accounts->>DB: get or create User
+        Accounts->>DB: find User by email
+        Accounts-->>Client: user and JWT tokens, or 404 if there is no account
+    else Google registration
+        Client->>Accounts: POST /api/google-signup/ with agreement and a robot-check answer
+        Accounts->>Google: verify ID token
+        Accounts->>DB: create User and ConfirmedEmail
         Accounts-->>Client: user and JWT tokens
     end
 ```

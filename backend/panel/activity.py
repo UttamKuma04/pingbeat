@@ -13,9 +13,7 @@ SEEN_EVERY = 600  # seconds
 
 # (method, name of the address) -> what to call it
 ACTIONS = {
-    ('POST', 'register'): 'Made an account',
     ('POST', 'login'): 'Signed in',
-    ('POST', 'google_login'): 'Signed in with Google',
     ('POST', 'monitor-list'): 'Added a monitor',
     ('PUT', 'monitor-detail'): 'Changed a monitor',
     ('PATCH', 'monitor-detail'): 'Changed a monitor',
@@ -83,6 +81,6 @@ class ActivityMiddleware:
     def note(self, request, response, match, user):
         if cache.add(f'seen:{user.pk}', 1, SEEN_EVERY):
             Contact.objects.update_or_create(user=user, defaults={'last_seen_at': timezone.now()})
-        what = ACTIONS.get((request.method, match.url_name))
+        what = getattr(request, 'did', None) or ACTIONS.get((request.method, match.url_name))
         if what:
             record(user, what, _detail(match, response), request)

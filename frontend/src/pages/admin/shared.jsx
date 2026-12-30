@@ -120,6 +120,7 @@ const NAMES = {
   monitoring_apimetric: ['request timing', 'request timings'], monitoring_apimetricsummary: ['request total', 'request totals'],
   panel_activity: ['activity entry', 'activity entries'], panel_campaign: ['campaign', 'campaigns'],
   panel_delivery: ['campaign delivery', 'campaign deliveries'], panel_contact: ['last visit record', 'last visit records'],
+  accounts_confirmedemail: ['confirmed address', 'confirmed addresses'],
 }
 
 // Says what would go with the chosen rows, then asks for a code. `what` is how to name them: "3 rows".

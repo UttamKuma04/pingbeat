@@ -128,7 +128,10 @@ REST_FRAMEWORK = {
     # left unthrottled so public status pages/badges aren't put at risk of
     # a blanket per-IP cap that could break legitimate shared/embedded use.
     'DEFAULT_THROTTLE_RATES': {
-        'auth': '10/min',
+        # Visitors reach us through the website's host, so many of them share an
+        # address. accounts/robots.py and the limit on wrong passwords do the rest.
+        'auth': '30/min',
+        'code': '30/min',
     },
 }
 

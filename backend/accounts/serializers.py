@@ -1,9 +1,26 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.db.models import Q
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenObtainSerializer, TokenRefreshSerializer
 
-from .names import LONGEST, is_name
+from . import codes
+from .models import ConfirmedEmail
+from .names import LONGEST, first_name, is_name
+
+
+def find(email):
+    return User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).first()
+
+
+def can_be_claimed(user):
+    """Made with a password, but nobody ever showed the address was theirs.
+
+    Whoever does so now is the owner, so they can have the account.
+    """
+    return user.is_active and not ConfirmedEmail.objects.filter(user=user).exists()
 
 
 class FirstNameField(serializers.CharField):
@@ -18,11 +35,11 @@ class FirstNameField(serializers.CharField):
 
 
 class RegisterSerializer(serializers.Serializer):
-    """Serializer for user registration."""
+    """Checks a sign-up. The account is only made once the address is confirmed."""
     email = serializers.EmailField()
     first_name = FirstNameField()
-    password = serializers.CharField(write_only=True, min_length=6)
-    password2 = serializers.CharField(write_only=True, min_length=6)
+    password = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)
+    password2 = serializers.CharField(write_only=True, max_length=128, trim_whitespace=False)
 
     def validate_email(self, value):
         email = value.strip().lower()
@@ -33,7 +50,8 @@ class RegisterSerializer(serializers.Serializer):
                 f'Email must be {username_max_length} characters or fewer.'
             )
 
-        if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
+        user = find(email)
+        if user and not can_be_claimed(user):
             raise serializers.ValidationError('An account with this email already exists.')
 
         return email
@@ -41,15 +59,11 @@ class RegisterSerializer(serializers.Serializer):
     def validate(self, data):
         if data['password'] != data['password2']:
             raise serializers.ValidationError({'password': 'Passwords do not match.'})
+        try:
+            validate_password(data['password'], User(username=data['email'], email=data['email'], first_name=data.get('first_name', '')))
+        except ValidationError as error:
+            raise serializers.ValidationError({'password': error.messages}) from error
         return data
-
-    def create(self, validated_data):
-        email = validated_data['email']
-        password = validated_data['password']
-        validated_data.pop('password2')
-        return User.objects.create_user(
-            username=email, email=email, password=password, first_name=validated_data.get('first_name', ''),
-        )
 
 
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -62,14 +76,24 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         email = attrs['email'].strip().lower()
-        user = User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).first()
+        user = find(email)
         username = user.get_username() if user else email
-        data = super().validate({
-            self.username_field: username,
-            'password': attrs['password'],
-        })
+        # Only checks the password. The tokens wait until we know the address is theirs.
+        TokenObtainSerializer.validate(self, {self.username_field: username, 'password': attrs['password']})
+        if not ConfirmedEmail.objects.filter(user=self.user).exists():
+            return codes.send(self.user.email, first_name(self.user), user=self.user.pk)
         self.context['request']._request.signed_in_as = self.user  # for panel.activity
-        return data
+        refresh = self.get_token(self.user)
+        return {'refresh': str(refresh), 'access': str(refresh.access_token)}
+
+
+class ConfirmedTokenRefreshSerializer(TokenRefreshSerializer):
+    """Ends the sessions of accounts that never confirmed their address."""
+    def validate(self, attrs):
+        user_id = self.token_class(attrs['refresh']).get('user_id')
+        if not ConfirmedEmail.objects.filter(user_id=user_id).exists():
+            raise InvalidToken('Sign in again.')
+        return super().validate(attrs)
 
 
 class UserSerializer(serializers.ModelSerializer):

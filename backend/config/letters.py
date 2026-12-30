@@ -109,21 +109,23 @@ PingBEAT &nbsp;·&nbsp; <a href="mailto:{SUPPORT}" style="color:#46574f">{SUPPOR
 </html>"""
 
 
-def write(hello, heading, intro, button, why, facts=(), steps=(), after=(), turn_off=None, colour=PLAIN, signed=False):
+def write(hello, heading, intro, button, why, facts=(), steps=(), after=(), turn_off=None, colour=PLAIN, signed=False, code=None):
     """Returns (text, html).
 
     `facts` are (label, value) and `steps` (title, sentence). `button` and
-    `turn_off` are (label, path on the site).
+    `turn_off` are (label, path on the site), and `button` can be None.
     """
-    label, path = button
+    label, path = button or ('', '')
     url = settings.SITE_URL + path
 
     text = [hello, *intro]
+    if code:
+        text.append(code)
     if facts:
         text.append('\n'.join(f'{name}: {value}' for name, value in facts))
     if steps:
         text.append('\n\n'.join(f'{n}. {title}\n   {body}' for n, (title, body) in enumerate(steps, 1)))
-    text += [f'{label}: {url}', *after]
+    text += [*([f'{label}: {url}'] if button else []), *after]
     if signed:
         text.append('Regards,\nThe PingBEAT team')
     foot = why + (f'\n{turn_off[0]}: {settings.SITE_URL}{turn_off[1]}' if turn_off else '')
@@ -133,6 +135,8 @@ def write(hello, heading, intro, button, why, facts=(), steps=(), after=(), turn
         return ''.join(f'<p style="{P}">{urlize(escape(line))}</p>\n' for line in lines)
 
     html = [f'<h1 style="margin:0 0 20px;font-size:24px;line-height:31px;color:#10211b">{escape(heading)}</h1>\n', paragraphs([hello, *intro])]
+    if code:
+        html.append(f'<p style="margin:8px 0 24px;font-size:34px;line-height:42px;font-weight:bold;letter-spacing:6px;color:#10211b">{escape(code)}</p>\n')
     if facts:
         cell = 'padding:11px 0;border-top:1px solid #cfd9d3;font-size:15px;line-height:22px;vertical-align:top'
         html.append('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;border-bottom:1px solid #cfd9d3">\n' + ''.join(
@@ -142,11 +146,12 @@ def write(hello, heading, intro, button, why, facts=(), steps=(), after=(), turn
         ) + '</table>\n')
     for n, (title, body) in enumerate(steps, 1):
         html.append(f'<p style="{P}"><strong style="color:#10211b">{n}. {escape(title)}</strong><br>{escape(body)}</p>\n')
-    html.append(
-        '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#10211b;border-radius:4px">'
-        f'<a href="{escape(url)}" style="display:inline-block;padding:13px 22px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">{escape(label)}</a>'
-        '</td></tr></table>\n'
-    )
+    if button:
+        html.append(
+            '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:#10211b;border-radius:4px">'
+            f'<a href="{escape(url)}" style="display:inline-block;padding:13px 22px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">{escape(label)}</a>'
+            '</td></tr></table>\n'
+        )
     html.append(paragraphs(after))
     if signed:
         html.append(f'<p style="{P}">Regards,<br>The PingBEAT team</p>\n')

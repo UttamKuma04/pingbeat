@@ -151,7 +151,7 @@ def user_detail(request, pk):
 @panel_view('GET', 'POST')
 def unused_accounts(request):
     if request.method == 'GET':
-        signed_up_from = Activity.objects.filter(user=OuterRef('pk'), what='Made an account').order_by('at').values('ip')[:1]
+        signed_up_from = Activity.objects.filter(user=OuterRef('pk'), what__startswith='Made an account').order_by('at').values('ip')[:1]
         rows = unused.unused().annotate(ip=Subquery(signed_up_from), seen=F('contact__last_seen_at')).order_by('-date_joined', '-pk')
         return Response({
             'count': rows.count(),

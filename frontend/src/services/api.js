@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { robotCheck } from '../utils/robotCheck'
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||
@@ -9,6 +10,10 @@ const API_BASE_URL = (
 const api = axios.create({
   baseURL: API_BASE_URL,
 })
+
+// Signing in and up. Kept away from the code below, which adds the old session to a
+// request and reloads the sign-in page when the server says no to it.
+const door = axios.create({ baseURL: API_BASE_URL })
 
 export const GOOGLE_CLIENT_ID = (
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -113,17 +118,31 @@ api.interceptors.response.use(
 )
 
 // Auth
-export function login(email, password) {
-  return api.post('/login/', { email, password })
+export function getPuzzle() {
+  return door.get('/robot-check/')
+}
+
+// These two answer with `waiting` when a code has been emailed first.
+export async function login(email, password) {
+  return door.post('/login/', { email, password, proof: await robotCheck() })
 }
 
 // `website` is the hidden box on the form. The server refuses a sign-up unless it's there and empty.
-export function register(email, password, password2, firstName, website) {
-  return api.post('/register/', { email, password, password2, first_name: firstName, website })
+export async function register(email, password, password2, firstName, website) {
+  return door.post('/register/', { email, password, password2, first_name: firstName, website, proof: await robotCheck() })
 }
 
+export function confirmEmail(waiting, code) {
+  return door.post('/confirm-email/', { waiting, code })
+}
+
+// Only for people who have an account. Anyone else gets a 404 with `no_account`.
 export function loginWithGoogle(credential) {
-  return api.post('/google-login/', { credential })
+  return door.post('/google-login/', { credential })
+}
+
+export async function signUpWithGoogle(credential, firstName, agree) {
+  return door.post('/google-signup/', { credential, first_name: firstName, agree, proof: await robotCheck() })
 }
 
 export function getMe() {

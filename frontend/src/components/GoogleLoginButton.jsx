@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { GOOGLE_CLIENT_ID, loginWithGoogle } from '../services/api'
+import { authProblem } from '../utils/session'
 
 const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
 let googleScriptPromise = null
@@ -34,33 +35,22 @@ function loadGoogleIdentityScript() {
   return googleScriptPromise
 }
 
-function getAuthErrorMessage(error) {
-  const data = error?.response?.data
-
-  if (data?.detail) {
-    return data.detail
-  }
-
-  if (data && typeof data === 'object') {
-    const messages = Object.values(data).flat().filter(Boolean)
-    if (messages.length) {
-      return messages.join(' ')
-    }
-  }
-
-  return 'Google sign-in didn’t work. Try again.'
-}
-
-function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
+// `onNew` gets Google's word on who they are, when they have no account yet.
+function GoogleLoginButton({ onSuccess, onNew, onError, text = 'continue_with' }) {
   const buttonRef = useRef(null)
   const mountedRef = useRef(false)
   const [unavailable, setUnavailable] = useState(false)
   const onSuccessRef = useRef(onSuccess)
+  const onNewRef = useRef(onNew)
   const onErrorRef = useRef(onError)
 
   useEffect(() => {
     onSuccessRef.current = onSuccess
   }, [onSuccess])
+
+  useEffect(() => {
+    onNewRef.current = onNew
+  }, [onNew])
 
   useEffect(() => {
     onErrorRef.current = onError
@@ -93,9 +83,10 @@ function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
                 onSuccessRef.current?.(res.data)
               }
             } catch (error) {
-              if (mountedRef.current) {
-                onErrorRef.current?.(getAuthErrorMessage(error))
-              }
+              if (!mountedRef.current) return
+              const data = error.response?.data
+              if (data?.no_account) onNewRef.current?.({ ...data, credential: response.credential })
+              else onErrorRef.current?.(authProblem(error, 'Google sign-in didn’t work. Try again.'))
             }
           },
         })

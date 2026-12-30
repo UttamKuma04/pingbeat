@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from accounts.testing import confirm, proof
 from monitoring.models import Application, Incident, Monitor, MonitorLog, StatusPage
 
 from . import campaigns, database, deleting, unused
@@ -138,9 +139,10 @@ class AccessTests(PanelCase, TestCase):
 class ActivityTests(PanelCase, TestCase):
     def test_signing_up_and_in_is_noted(self):
         client = APIClient()
-        client.post('/api/register/', {'email': 'new@example.com', 'password': 'pass-word-1', 'password2': 'pass-word-1', 'website': ''})
-        client.post('/api/login/', {'email': 'new@example.com', 'password': 'pass-word-1'}, HTTP_X_FORWARDED_FOR='203.0.113.9')
-        client.post('/api/login/', {'email': 'new@example.com', 'password': 'wrong'})
+        word = 'plum-harbour-91'
+        confirm(client, client.post('/api/register/', {'email': 'new@example.com', 'password': word, 'password2': word, 'website': '', 'proof': proof()}))
+        client.post('/api/login/', {'email': 'new@example.com', 'password': word, 'proof': proof()}, HTTP_X_FORWARDED_FOR='203.0.113.9')
+        client.post('/api/login/', {'email': 'new@example.com', 'password': 'wrong', 'proof': proof()})
         rows = Activity.objects.filter(user__email='new@example.com').order_by('pk')
         self.assertEqual([row.what for row in rows], ['Made an account', 'Signed in'])
         self.assertEqual(rows[1].ip, '203.0.113.9')

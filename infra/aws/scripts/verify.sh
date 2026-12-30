@@ -5,9 +5,8 @@
 # before cutover and over https://api.pingbeat.in after it.
 #
 # Usage: verify.sh <base-url> [--with-auth]
-#   --with-auth  additionally register a throwaway user and exercise the
-#                authenticated monitor endpoints. Creates a real row in
-#                auth_user, so it is opt-in.
+#   --with-auth  additionally check sign-up is closed to scripts and, if VERIFY_TOKEN
+#                holds an access token, exercise the signed-in endpoints.
 set -uo pipefail
 
 BASE="${1:?usage: verify.sh <base-url> [--with-auth]}"
@@ -65,24 +64,17 @@ check "POST /api/apm/ingest/ bad key" 401 \
 
 if [ "$WITH_AUTH" = "--with-auth" ]; then
   echo "-- authenticated flow"
-  EMAIL="verify-$(date +%s)@pingbeat-verify.invalid"
-  PW="Verify-$(date +%s)-Aa1"
+  # A script can't sign up: that takes a robot check and a code sent by email.
+  check "GET /api/robot-check/"        200 "$(code "$BASE/api/robot-check/")"
+  check "POST /api/register/ by a script" 400 \
+    "$(code -X POST -H 'Content-Type: application/json' -d '{"website":""}' "$BASE/api/register/")"
 
-  # RegisterSerializer requires password2 and rejects a mismatch.
-  REG="$("${CURL[@]}" -X POST -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\",\"password2\":\"$PW\",\"website\":\"\"}" "$BASE/api/register/")"
-  echo "     register: $(head -c 160 <<<"$REG")"
-
-  TOK="$("${CURL[@]}" -X POST -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$EMAIL\",\"password\":\"$PW\"}" "$BASE/api/login/" \
-    | "$PY" -c 'import json,sys
-try: print(json.load(sys.stdin).get("access",""))
-except Exception: print("")')"
+  # For the rest, pass an access token of an account you're signed in to.
+  TOK="${VERIFY_TOKEN:-}"
 
   if [ -z "$TOK" ]; then
-    printf '  FAIL  %-46s no access token returned\n' "login"; fail=$((fail+1))
+    echo "     VERIFY_TOKEN isn't set, so the signed-in checks were skipped"
   else
-    printf '  PASS  %-46s token acquired\n' "login"; pass=$((pass+1))
     AUTH=(-H "Authorization: Bearer $TOK")
     check "GET /api/me/"               200 "$(code "${AUTH[@]}" "$BASE/api/me/")"
     check "GET /api/monitors/ authed"  200 "$(code "${AUTH[@]}" "$BASE/api/monitors/")"

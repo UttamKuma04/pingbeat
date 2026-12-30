@@ -7,6 +7,15 @@ const EMAIL = /^[^\s@.][^\s@]*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-z
 
 export const isEmail = (value) => EMAIL.test(value)
 
+// What to tell someone when signing in or up doesn't work.
+export function authProblem(error, fallback) {
+  if (!error.response) return 'We couldn’t reach PingBEAT. Check your connection and try again.'
+  const { status, data } = error.response
+  const said = data && typeof data === 'object' ? Object.values(data).flat().filter((item) => typeof item === 'string').join(' ') : ''
+  if (status === 429 && /throttled/.test(said)) return 'Too many tries at once. Wait a minute and try again.'
+  return said || fallback
+}
+
 // Password sign-in returns the tokens at the top level, Google under `tokens`.
 export function saveSession(data) {
   clearApiCache()
