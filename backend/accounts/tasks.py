@@ -7,15 +7,29 @@ from config.emailing import send_transactional_email
 from .names import first_name, hello
 
 
+# What a code is for -> heading, and who gets this
+CODE_EMAILS = {
+    'confirm': (
+        'Confirm your email address',
+        'You’re getting this because someone used this email address on PingBEAT. If it wasn’t you, ignore this and nothing will happen.',
+    ),
+    'reset': (
+        'Choose a new password',
+        'You’re getting this because someone asked for a new password for this PingBEAT account. If it wasn’t you, ignore this and your password stays as it is.',
+    ),
+}
+
+
 @shared_task
-def send_code_email(email, name, code):
+def send_code_email(email, name, code, purpose='confirm'):
+    heading, why = CODE_EMAILS[purpose]
     # No links or buttons: the code is all it's for, and spam filters like it plain.
     text, html = letters.write(
         f'Hello {name},' if name else 'Hello,',
-        'Confirm your email address',
+        heading,
         ['Enter this code on the PingBEAT page you have open:'],
         None,
-        why='You’re getting this because someone used this email address on PingBEAT. If it wasn’t you, ignore this and nothing will happen.',
+        why=why,
         code=code,
         after=['It works for 15 minutes. Don’t share it with anyone. We’ll never ask you for it.'],
     )

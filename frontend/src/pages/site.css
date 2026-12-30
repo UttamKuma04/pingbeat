@@ -143,6 +143,10 @@
   text-underline-offset: 3px;
 }
 
+.st-under {
+  margin-top: 1rem;
+}
+
 .st-or {
   margin: 1.75rem 0 0.75rem;
   color: var(--ink-soft);

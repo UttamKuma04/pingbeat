@@ -87,6 +87,7 @@ function SettingsPage() {
         <Facts rows={[['Email', me?.email || '–']]} />
         <p className="ap-soft" style={{ marginTop: '0.9rem' }}>Alerts go to this address, for each monitor where you’ve asked for email.</p>
         {me && <FirstName saved={me.first_name || ''} />}
+        <p style={{ marginTop: '1.5rem' }}><Link to="/forgot-password" state={{ email: me?.email }} className="ap-link">Set a new password</Link> <span className="ap-soft">We’ll email you a code first.</span></p>
       </section>
 
       <section className="ap-section">

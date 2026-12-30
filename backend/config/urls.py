@@ -61,6 +61,7 @@ def robots_txt(request):
         "Disallow: /status-pages",
         "Disallow: /login",
         "Disallow: /register",
+        "Disallow: /forgot-password",
         "",
         "Sitemap: https://pingbeat.in/sitemap.xml",
     ]

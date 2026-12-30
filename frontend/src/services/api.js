@@ -136,6 +136,15 @@ export function confirmEmail(waiting, code) {
   return door.post('/confirm-email/', { waiting, code })
 }
 
+// Answers the same whether or not the address has an account.
+export async function askForReset(email) {
+  return door.post('/forgot-password/', { email, proof: await robotCheck() })
+}
+
+export function resetPassword(waiting, code, password) {
+  return door.post('/reset-password/', { waiting, code, password })
+}
+
 // Only for people who have an account. Anyone else gets a 404 with `no_account`.
 export function loginWithGoogle(credential) {
   return door.post('/google-login/', { credential })

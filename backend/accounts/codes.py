@@ -23,8 +23,12 @@ def _scramble(waiting_id, code):
     return salted_hmac('email-code', f'{waiting_id}:{code}').hexdigest()
 
 
-def send(email, name, **remember):
-    """Emails a code, and returns what the browser needs to send it back."""
+def send(email, name, purpose='confirm', deliver=True, **remember):
+    """Emails a code, and returns what the browser needs to send it back.
+
+    With `deliver` off everything looks the same from outside but no email goes
+    and no code will work, so nobody can find out which addresses have accounts.
+    """
     if count('codes-to', email, HOUR) > EACH_ADDRESS:
         raise Refused('We’ve sent that address several codes already. Try again in an hour.', status.HTTP_429_TOO_MANY_REQUESTS)
     if count('codes', 'hour', HOUR) > ALL_HOUR or count('codes', 'day', DAY) > ALL_DAY:
@@ -33,21 +37,31 @@ def send(email, name, **remember):
 
     code = f'{secrets.randbelow(1_000_000):06d}'
     waiting_id = secrets.token_urlsafe(32)
-    cache.set(f'code:{waiting_id}', {'email': email, 'code': _scramble(waiting_id, code), **remember}, LASTS)
+    cache.set(f'code:{waiting_id}', {
+        'email': email, 'purpose': purpose, 'code': _scramble(waiting_id, code) if deliver else '', **remember,
+    }, LASTS)
     try:
-        send_code_email.delay(email, name, code)
+        if deliver:
+            send_code_email.delay(email, name, code, purpose)
     except Exception as error:
         logger.exception('A code could not be queued')
         raise Refused('We couldn’t send the code. Try again in a moment.', status.HTTP_503_SERVICE_UNAVAILABLE) from error
     return {'waiting': waiting_id, 'email': email}
 
 
-def check(waiting_id, code):
-    """Returns what `send` was asked to remember, or refuses."""
-    waiting_id, code = str(waiting_id or ''), ''.join(str(code or '').split())
+def look_up(waiting_id, purpose='confirm'):
+    waiting_id = str(waiting_id or '')
     waiting = cache.get(f'code:{waiting_id}') if len(waiting_id) == 43 else None
-    if not waiting:
+    # A code sent for one thing mustn't work for another.
+    if not waiting or waiting['purpose'] != purpose:
         raise Refused('That code has run out. Ask for a new one.')
+    return waiting
+
+
+def check(waiting_id, code, purpose='confirm'):
+    """Returns what `send` was asked to remember, or refuses."""
+    waiting = look_up(waiting_id, purpose)
+    code = ''.join(str(code or '').split())
     if count('code-tries', waiting_id, LASTS) > TRIES:
         cache.delete(f'code:{waiting_id}')
         raise Refused('Too many wrong codes. Ask for a new one.')

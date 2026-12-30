@@ -3,10 +3,11 @@ import requests
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -15,10 +16,12 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from panel.models import AdminSession
+
 from . import codes, robots
 from .limits import Refused, count, forget, so_far
 from .models import ConfirmedEmail
-from .names import is_name
+from .names import first_name, is_name
 from .serializers import (
     ConfirmedTokenRefreshSerializer, EmailTokenObtainPairSerializer, FirstNameField, RegisterSerializer, UserSerializer,
     can_be_claimed, find,
@@ -54,7 +57,7 @@ class EmailTokenObtainPairView(TokenObtainPairView):
         email = str(request.data.get('email') or '').strip().lower()
         if so_far('wrong-password', email) >= WRONG_PASSWORDS:
             raise Refused(
-                'Too many wrong passwords. Try again in 15 minutes, or use your Google account.',
+                'Too many wrong passwords. Try again in 15 minutes, or choose a new password.',
                 status.HTTP_429_TOO_MANY_REQUESTS,
             )
         try:
@@ -84,7 +87,8 @@ def _signed_in(request, user, did=None, status_code=status.HTTP_200_OK):
 
 
 def _shut_out(user):
-    """Ends every session of an account whose real owner has just turned up."""
+    """Ends every session of an account, the admin panel's included."""
+    AdminSession.objects.filter(admin__user=user).delete()
     for token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=token)
 
@@ -147,6 +151,52 @@ def confirm_email(request):
     except IntegrityError as error:  # two sign-ups finished at the same moment
         raise Refused('An account with this email already exists.') from error
     return _signed_in(request, user, 'Made an account', status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([AuthRateThrottle])
+def forgot_password(request):
+    """Emails a code for choosing a new password, if there's an account.
+
+    The answer is the same either way.
+    """
+    robots.check(request)
+    email = serializers.EmailField().run_validation(request.data.get('email')).strip().lower()
+    user = find(email)
+    known = bool(user and user.is_active)
+    return Response(
+        codes.send(email, first_name(user) if known else '', 'reset', deliver=known, user=user.pk if known else None),
+        status=status.HTTP_202_ACCEPTED,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([CodeRateThrottle])
+def reset_password(request):
+    """Takes the code and a new password, and signs them in. Everyone else is signed out."""
+    waiting, password = request.data.get('waiting'), request.data.get('password')
+    if not isinstance(password, str) or len(password) > 128:
+        raise Refused('Choose a password of up to 128 characters.')
+    # Before the code, which only works once.
+    email = codes.look_up(waiting, 'reset')['email']
+    try:
+        validate_password(password, User(username=email, email=email))
+    except ValidationError as error:
+        raise Refused(' '.join(error.messages)) from error
+
+    user = User.objects.filter(pk=codes.check(waiting, request.data.get('code'), 'reset')['user'], is_active=True).first()
+    if not user:
+        raise Refused('That account is no longer there.')
+    with transaction.atomic():
+        user.set_password(password)
+        user.save(update_fields=['password'])
+        # The code went to their address, so that's confirmed as well.
+        ConfirmedEmail.objects.get_or_create(user=user)
+        _shut_out(user)
+    forget('wrong-password', email)
+    return _signed_in(request, user, 'Chose a new password')
 
 
 def _ask_google(credential):

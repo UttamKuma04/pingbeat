@@ -77,6 +77,7 @@ function Login() {
         )}
         <button type="submit" className="lp-btn" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</button>
       </form>
+      <p className="st-under"><Link to="/forgot-password" state={{ email: email.trim() }}>Forgot your password?</Link></p>
 
       <div className="st-or">Or use your Google account</div>
       <GoogleLoginButton

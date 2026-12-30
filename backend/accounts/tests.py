@@ -295,6 +295,87 @@ class CodeTests(AccountCase):
         self.assertEqual(mail.outbox, [])
 
 
+class ResetTests(AccountCase):
+    NEW = 'amber-lantern-52'
+
+    def forgot(self, email='uttam.kumar@example.com', **more):
+        return self.post('forgot-password', **{'email': email, 'proof': proof(), **more})
+
+    def reset(self, reply, code=None, password=NEW):
+        return self.post('reset-password', waiting=reply.data['waiting'], code=code or last_code(), password=password)
+
+    def test_a_new_password(self):
+        old = self.sign_up(first_name='Uttam Kumar').data['tokens']['refresh']
+        reply = self.forgot('Uttam.Kumar@example.com')
+        self.assertEqual((reply.status_code, set(reply.data)), (202, {'waiting', 'email'}))
+        text = mail.outbox[-1].body
+        for part in ('Hello Uttam,', 'password stays as it is'):
+            self.assertIn(part, text)
+        self.assertNotIn('http', text)
+        for _ in range(10):
+            self.sign_in(password='wrong')
+        self.assertEqual(self.sign_in().status_code, 429)
+
+        done = self.reset(reply)
+        self.assertEqual(done.status_code, 200)
+        self.assertEqual(self.post('token/refresh', refresh=done.data['tokens']['refresh']).status_code, 200)
+        self.assertEqual(self.post('token/refresh', refresh=old).status_code, 401)
+        self.assertEqual(self.sign_in().status_code, 401)
+        self.assertIn('access', self.sign_in(password=self.NEW).data)
+        self.assertEqual(self.reset(reply).status_code, 400)
+
+    def test_nobody_learns_who_has_an_account(self):
+        self.sign_up()
+        User.objects.create_user('closed@example.com', 'closed@example.com', PASSWORD, is_active=False)
+        sent = len(mail.outbox)
+        known = self.forgot()
+        self.assertEqual(len(mail.outbox), sent + 1)
+        wrong = f'{(int(last_code()) + 1) % 1_000_000:06d}'
+        for email in ('nobody@example.com', 'closed@example.com'):
+            reply = self.forgot(email)
+            self.assertEqual((reply.status_code, set(reply.data)), (known.status_code, set(known.data)))
+            self.assertEqual(self.reset(reply, wrong).data, self.reset(known, wrong).data)
+            self.assertEqual(self.reset(reply, '').status_code, 400)
+            for _ in range(2, codes.EACH_ADDRESS + 1):
+                self.assertEqual(self.forgot(email).status_code, 202)
+            self.assertEqual(self.forgot(email).status_code, 429)
+        self.assertEqual(len(mail.outbox), sent + 1)
+
+    def test_a_weak_password_doesnt_use_up_the_code(self):
+        self.sign_up()
+        reply = self.forgot()
+        for weak in ('short1', '1234567890', 'password', 'uttam.kumar@example.com', '', None, 'x' * 129):
+            self.assertEqual(self.reset(reply, password=weak).status_code, 400, weak)
+        self.assertEqual(self.reset(reply).status_code, 200)
+
+    def test_a_code_only_does_what_it_was_sent_for(self):
+        self.sign_up()
+        self.assertEqual(confirm(APIClient(), self.forgot()).status_code, 400)
+        joining = self.ask(email='b@example.com')
+        self.assertEqual(self.reset(joining).status_code, 400)
+        self.assertEqual(confirm(APIClient(), joining).status_code, 201)
+
+    def test_google_people_can_add_a_password(self):
+        self.google_sign_up()
+        self.assertEqual(self.reset(self.forgot()).status_code, 200)
+        self.assertIn('access', self.sign_in(password=self.NEW).data)
+        self.assertEqual(self.google().status_code, 200)
+
+    def test_it_ends_admin_sessions_and_confirms_the_address(self):
+        from panel.access import start_session
+        from panel.models import Admin, AdminSession
+        user = self.old_account()
+        start_session(Admin.objects.create(user=user))
+        self.assertEqual(self.reset(self.forgot()).status_code, 200)
+        self.assertFalse(AdminSession.objects.exists())
+        self.assertIn('access', self.sign_in(password=self.NEW).data)
+
+    def test_it_needs_the_robot_check_and_a_real_address(self):
+        self.assertEqual(self.forgot(proof='x').status_code, 400)
+        for bad in ('', None, 'nope', {'a': 1}, 'a\0@example.com'):
+            self.assertEqual(self.forgot(bad).status_code, 400, bad)
+
+
 class RobotTests(AccountCase):
     def test_everything_needs_an_answer(self):
         self.sign_up()
