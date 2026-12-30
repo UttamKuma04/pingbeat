@@ -49,6 +49,13 @@ function PrivacyPage() {
       <section className="lp-section">
         <div className="lp-wrap st-prose">
           <div>
+            <h2>Who we are</h2>
+            <div>
+              <p>PingBEAT is the company that runs this website and the monitoring service on it, and is responsible for the personal data described here. In this policy, “we” means PingBEAT. You can reach us at <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
+            </div>
+          </div>
+
+          <div>
             <h2>What we collect</h2>
             <div>
               <h3>When you make an account</h3>

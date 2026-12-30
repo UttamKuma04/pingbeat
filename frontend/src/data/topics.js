@@ -10,7 +10,7 @@ export const TOPICS = {
     steps: [
       ['Paste an address', 'Start with the page you’d least like to lose. Often that’s the one where people pay or sign in, not the front page.'],
       ['Say what “working” means', 'Usually that’s a normal answer within 30 seconds. You can also ask for a phrase that should be on the page, or set a limit on how long it may take.'],
-      ['Choose where the message goes', 'Turn on email, or paste in an address from Slack, Discord or your own webhook. You get one message when it goes down and one when it’s back.'],
+      ['Choose where the message goes', 'Email is on from the start. You can add Slack, Discord or your own webhook. You get one message when it goes down and one when it’s back.'],
     ],
     sections: [
       ['What it catches', [

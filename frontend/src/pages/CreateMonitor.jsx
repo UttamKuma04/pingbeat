@@ -25,7 +25,7 @@ const BLANK = {
   interval_seconds: 300,
   timeout_seconds: 30,
   is_active: true,
-  email_alerts: false,
+  email_alerts: true,
   http_method: 'GET',
   headers: '{}',
   body: '',
