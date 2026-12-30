@@ -3,10 +3,24 @@ from django.contrib.auth.models import User
 from django.db.models import Q
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from .names import LONGEST, is_name
+
+
+class FirstNameField(serializers.CharField):
+    def __init__(self, **kwargs):
+        super().__init__(max_length=LONGEST, allow_blank=True, required=False, **kwargs)
+
+    def run_validation(self, *args, **kwargs):
+        name = super().run_validation(*args, **kwargs)
+        if isinstance(name, str) and not is_name(name):
+            raise serializers.ValidationError('Use only letters in your first name.')
+        return name
+
 
 class RegisterSerializer(serializers.Serializer):
     """Serializer for user registration."""
     email = serializers.EmailField()
+    first_name = FirstNameField()
     password = serializers.CharField(write_only=True, min_length=6)
     password2 = serializers.CharField(write_only=True, min_length=6)
 
@@ -33,7 +47,9 @@ class RegisterSerializer(serializers.Serializer):
         email = validated_data['email']
         password = validated_data['password']
         validated_data.pop('password2')
-        return User.objects.create_user(username=email, email=email, password=password)
+        return User.objects.create_user(
+            username=email, email=email, password=password, first_name=validated_data.get('first_name', ''),
+        )
 
 
 class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -60,10 +76,12 @@ class UserSerializer(serializers.ModelSerializer):
     """Serializer for user profile data."""
     # Only decides whether to show a link. The panel checks for itself.
     is_admin = serializers.SerializerMethodField()
+    first_name = FirstNameField()
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'date_joined', 'is_admin')
+        fields = ('id', 'username', 'email', 'first_name', 'date_joined', 'is_admin')
+        read_only_fields = ('username', 'email', 'date_joined')
 
     def get_is_admin(self, user):
         return hasattr(user, 'panel_admin')

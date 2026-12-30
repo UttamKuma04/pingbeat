@@ -17,6 +17,8 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.db import transaction
 from celery import shared_task
+from accounts.names import first_name, hello
+from config import letters
 from config.emailing import send_transactional_email
 from .models import Monitor, MonitorLog, Incident, MaintenanceWindow, ApiMetric, ApiMetricSummary
 
@@ -264,6 +266,56 @@ def check_monitors(self):
     finally:
         _release_task_lock(task_name)
 
+def _monitor_email(monitor, previous_is_up, is_up, error_message):
+    """The (subject, text, html) for a monitor that went down, came back or was checked for the first time."""
+    name = letters.one_line(monitor.name)
+    often = letters.every(monitor.interval_seconds)
+    now = letters.when(timezone.now())
+    facts = [('Monitor', name), ('Address', monitor.url)]
+
+    if is_up and previous_is_up is None:
+        subject = f'Now monitoring {name}'
+        heading = f'{name} is up and being monitored'
+        intro = f'The first check of {name} went through. We’ll keep checking it {often} and email you if it goes down.'
+        facts += [('Status', 'Up'), ('First check', now)]
+        after = []
+    elif is_up:
+        # The newest one. If it's open, the monitor has already gone down again.
+        outage = monitor.incidents.first()
+        lasted = letters.span(outage.duration_seconds) if outage and outage.resolved_at and outage.duration_seconds is not None else ''
+        subject = f'Back up: {name}' + (f' (down for {lasted})' if lasted else '')
+        heading = f'{name} is back up'
+        intro = f'{name} is answering normally again. You don’t need to do anything.'
+        if lasted:
+            facts += [
+                ('Went down', letters.when(outage.started_at)),
+                ('Came back', letters.when(outage.resolved_at)),
+                ('Down for', lasted),
+                ('Cause', letters.reason(outage.error_message)),
+            ]
+        else:
+            facts.append(('Came back', now))
+        after = [f'Times are when our checks noticed the change. We check this monitor {often}.']
+    else:
+        first = previous_is_up is None
+        subject = f'Down: {name}'
+        heading = f'{name} is down'
+        intro = f'The first check of {name} failed.' if first else f'{name} failed its latest check.'
+        facts += [('Reason', letters.reason(error_message)), ('Noticed', now)]
+        after = [f'We’re still checking it {often} and will email you as soon as it’s back up.']
+        if first:
+            after.insert(0, 'If you can open it yourself, check that the address and the expected status code are right in the monitor’s settings.')
+
+    text, html = letters.write(
+        hello(monitor.user), heading, [intro], facts=facts, after=after,
+        button=('View this monitor' if is_up else 'See what happened', f'/monitors/{monitor.pk}'),
+        why='You’re getting this because email alerts are on for this monitor.',
+        turn_off=('Change its alerts', f'/monitors/{monitor.pk}/edit'),
+        colour=letters.GOOD if is_up else letters.BAD,
+    )
+    return subject, text, html
+
+
 @shared_task
 def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
     """Send alert via configured channel (email, Discord, Slack, custom webhook)."""
@@ -273,142 +325,8 @@ def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
 
         status_text = "UP" if is_up else "DOWN"
         icon = "🟢" if is_up else "🔴"
-        event_label = "Status Change Transition" if previous_is_up is not None else "Initial Status Check"
-        
         if previous_is_up is None:
             status_text = "UP (Initial Check)" if is_up else "DOWN (Initial Outage)"
-
-        subject = f"{status_text.upper()} {monitor.name} is {status_text.split(' ')[0]}"
-        
-        # Plain text fallback
-        body_text = (
-            f"Hello {user.username},\n\n"
-            f"Your service monitor '{monitor.name}' status update:\n\n"
-            f"• URL: {monitor.url}\n"
-            f"• Event: {event_label}\n"
-            f"• Current Status: {status_text}\n"
-            f"• Details: {error_message or 'No issues'}\n"
-            f"• Checked Time: {timezone.now().strftime('%Y-%m-%d %H:%M:%S UTC')}\n\n"
-            f"Best regards,\n"
-            f"The PingBEAT Team"
-        )
-
-        # HTML Email Template Setup
-        html_template = """<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>PingBEAT Alert</title>
-</head>
-<body style="margin:0;padding:0;background:#f4f7fb;font-family:Arial,sans-serif;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7fb;padding:30px 0;">
-        <tr>
-            <td align="center">
-
-                <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
-                    
-                    <tr>
-                        <td style="padding:30px;text-align:center;border-bottom:1px solid #e5e7eb;">
-                            <img src="https://www.pingbeat.in/logo.png"
-                                 alt="PingBEAT"
-                                 height="42">
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td style="padding:35px 40px;">
-                            <h2 style="margin:0 0 20px;color:#111827;font-size:24px;font-weight:600;">
-                                Service Down Detected
-                            </h2>
-
-                            <p style="margin:0 0 24px;color:#4b5563;font-size:15px;line-height:24px;">
-                                PingBEAT has detected that one of your monitored services is currently unavailable.
-                            </p>
-
-                            <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
-                                <tr>
-                                    <td style="padding:12px 0;color:#6b7280;font-size:14px;width:140px;">
-                                        Monitor
-                                    </td>
-                                    <td style="padding:12px 0;color:#111827;font-size:14px;font-weight:600;">
-                                        {{monitor_name}}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td style="padding:12px 0;color:#6b7280;font-size:14px;">
-                                        URL
-                                    </td>
-                                    <td style="padding:12px 0;color:#111827;font-size:14px;">
-                                        {{monitor_url}}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td style="padding:12px 0;color:#6b7280;font-size:14px;">
-                                        Status
-                                    </td>
-                                    <td style="padding:12px 0;">
-                                        <span style="display:inline-block;background:#fee2e2;color:#b91c1c;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600;">
-                                            DOWN
-                                        </span>
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td style="padding:12px 0;color:#6b7280;font-size:14px;">
-                                        Detected At
-                                    </td>
-                                    <td style="padding:12px 0;color:#111827;font-size:14px;">
-                                        {{timestamp}}
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <td style="padding:12px 0;color:#6b7280;font-size:14px;vertical-align:top;">
-                                        Reason
-                                    </td>
-                                    <td style="padding:12px 0;color:#111827;font-size:14px;">
-                                        {{error_message}}
-                                    </td>
-                                </tr>
-                            </table>
-
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td style="padding:20px 40px;background:#f9fafb;border-top:1px solid #e5e7eb;">
-                            <p style="margin:0;color:#6b7280;font-size:13px;line-height:20px;">
-                                You are receiving this notification because alerts are enabled for this monitor.
-                            </p>
-
-                            <p style="margin:10px 0 0;color:#9ca3af;font-size:12px;">
-                                © 2026 PingBEAT. All rights reserved.
-                            </p>
-                        </td>
-                    </tr>
-
-                </table>
-
-            </td>
-        </tr>
-    </table>
-</body>
-</html>"""
-
-        # Inject dynamic data into the HTML safely
-        html_content = html_template.replace('{{monitor_name}}', monitor.name)
-        html_content = html_content.replace('{{monitor_url}}', monitor.url)
-        html_content = html_content.replace('{{timestamp}}', timezone.now().strftime('%Y-%m-%d %H:%M:%S UTC'))
-        html_content = html_content.replace('{{error_message}}', error_message or 'No issues')
-
-        # Dynamically adjust HTML wording/colors if the service is UP (recovered)
-        if is_up:
-            html_content = html_content.replace('Service Down Detected', 'Service Recovery Detected')
-            html_content = html_content.replace('currently unavailable.', 'currently back online.')
-            html_content = html_content.replace('DOWN', 'UP')
-            html_content = html_content.replace('background:#fee2e2;color:#b91c1c;', 'background:#dcfce3;color:#166534;')
 
         # 1. Handle Webhooks (Discord, Slack, Custom Webhook)
         if monitor.webhook_url:
@@ -442,8 +360,9 @@ def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
 
         # 2. Handle Email Alert
         if monitor.email_alerts and user.email:
+            subject, text, html = _monitor_email(monitor, previous_is_up, is_up, error_message)
             return send_transactional_email(
-                subject, body_text, user.email, recipient_name=user.username, html_content=html_content,
+                subject, text, user.email, recipient_name=first_name(user), html_content=html,
             )
 
     except Monitor.DoesNotExist:
@@ -606,12 +525,24 @@ def _send_apm_slow_endpoint_email(summary, threshold_ms):
     if not user.email:
         return
 
-    subject = f"[PingBEAT APM] Slow endpoint detected: {summary.endpoint}"
-    body = (
-        f"Application: {summary.application.name}\n"
-        f"Endpoint: {summary.endpoint}\n"
-        f"P95 Latency: {summary.p95_latency:.0f}ms (threshold: {threshold_ms}ms)\n"
-        "Period: last 5 minutes\n\n"
-        "View in dashboard: https://pingbeat.in/apm\n"
+    app = letters.one_line(summary.application.name)
+    p95 = f'{summary.p95_latency:,.0f} ms'
+    text, html = letters.write(
+        hello(user),
+        f'A slow endpoint in {app}',
+        [f'Requests to {summary.endpoint} are slow to answer: the slowest 5% took {p95} or more.'],
+        facts=[
+            ('Application', f'{app} ({summary.application.environment})'),
+            ('Endpoint', summary.endpoint),
+            ('Slowest 5%', f'{p95} or more (we alert from {threshold_ms:,} ms)'),
+            ('Average', f'{summary.avg_response_time:,.0f} ms'),
+            ('Requests', f'{summary.requests_count:,}, {summary.error_rate:g}% with errors'),
+            ('Measured', f'{letters.when(summary.minute_bucket)}, over one minute'),
+        ],
+        button=('View requests', '/apm'),
+        after=['We won’t email you about this endpoint again for at least an hour.'],
+        why='You’re getting this because this application sends its request times to PingBEAT.',
+        colour=letters.SLOW,
     )
-    send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+    subject = f'Slow endpoint in {app}: {letters.one_line(summary.endpoint)}'
+    send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True, html_message=html)

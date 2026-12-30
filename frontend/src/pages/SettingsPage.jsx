@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getApmApplications, getMe } from '../services/api'
+import { getApmApplications, getMe, saveFirstName } from '../services/api'
 import Select from '../components/app/Select'
-import { Facts } from '../components/app/ui'
+import { Facts, Note } from '../components/app/ui'
 import { formatSpan } from '../utils/duration'
 import { notificationPermission, readPreferences, REFRESH_CHOICES, savePreference, VIEWS } from '../utils/preferences'
-import { rowsOf } from '../utils/response'
+import { errorText, rowsOf } from '../utils/response'
 
 function Notifications({ wanted, onChange }) {
   const [permission, setPermission] = useState(notificationPermission)
@@ -31,6 +31,38 @@ function Notifications({ wanted, onChange }) {
   )
 }
 
+function FirstName({ saved }) {
+  const [name, setName] = useState(saved)
+  const [message, setMessage] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setMessage(null)
+    try {
+      const res = await saveFirstName(name.trim())
+      setName(res.data.first_name)
+      setMessage({ text: 'Saved.' })
+    } catch (err) {
+      setMessage({ bad: true, text: [err.response?.data?.first_name].flat()[0] || errorText(err, 'That didn’t save. Try again.') })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <form className="ap-stack" style={{ maxWidth: '26rem' }} onSubmit={handleSubmit}>
+      <label className="ap-field">
+        <span>First name</span>
+        <input className="ap-input" autoComplete="given-name" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} />
+        <small>How our emails greet you. You can leave it empty.</small>
+      </label>
+      <div><button type="submit" className="ap-btn is-plain" disabled={busy}>Save</button></div>
+      {message && <Note bad={message.bad}>{message.text}</Note>}
+    </form>
+  )
+}
+
 function SettingsPage() {
   const [me, setMe] = useState(null)
   const [apps, setApps] = useState([])
@@ -52,8 +84,9 @@ function SettingsPage() {
 
       <section className="ap-section">
         <h2>Your account</h2>
-        <Facts rows={[['Name', me?.username || '–'], ['Email', me?.email || '–']]} />
+        <Facts rows={[['Email', me?.email || '–']]} />
         <p className="ap-soft" style={{ marginTop: '0.9rem' }}>Alerts go to this address, for each monitor where you’ve asked for email.</p>
+        {me && <FirstName saved={me.first_name || ''} />}
       </section>
 
       <section className="ap-section">

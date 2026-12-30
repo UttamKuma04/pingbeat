@@ -10,6 +10,8 @@ from django.db.models import Count
 from django.utils import timezone
 from django.utils.html import escape, linebreaks, urlize
 
+from accounts.names import first_name
+from config import letters
 from config.emailing import send_campaign_email
 
 from .models import Campaign, Contact, Delivery
@@ -90,15 +92,16 @@ def send_one(campaign, user):
     token = token_for(user.pk)
     # After the "#", so it stays out of server logs and page counts.
     page = f'{settings.SITE_URL}/unsubscribe#{token}'
+    name = first_name(user) or 'there'
+    subject, body = (text.replace('{name}', name) for text in (campaign.subject, campaign.body))
     why = 'You’re getting this because you have a PingBEAT account.'
     send_campaign_email(
-        campaign.subject,
-        f'{campaign.body}\n\n--\n{why}\nStop these emails: {page}\n',
-        '<div style="max-width:560px;margin:0 auto;padding:24px;font:16px/1.6 Arial,sans-serif;color:#10211b">'
-        f'<img src="{settings.SITE_URL}/logo.png" alt="PingBEAT" height="32" style="margin-bottom:16px">'
-        f'{linebreaks(urlize(escape(campaign.body)))}'
-        f'<p style="margin-top:32px;padding-top:16px;border-top:1px solid #d5ddd8;font-size:13px;color:#4a5c54">{why}<br>'
-        f'<a href="{page}" style="color:#4a5c54">Stop these emails</a>. Alerts about your monitors aren’t affected.</p></div>',
+        subject,
+        f'{body}\n\n--\n{why}\nStop these emails: {page}\n',
+        letters.frame(
+            linebreaks(urlize(escape(body))).replace('<p>', f'<p style="{letters.P}">'),
+            f'{why} <a href="{page}" style="color:#46574f">Stop these emails</a>. Alerts about your monitors aren’t affected.',
+        ),
         user.email,
         {
             'List-Unsubscribe': f'<{settings.PUBLIC_API_URL}/unsubscribe/{token}/>',

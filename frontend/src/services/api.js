@@ -117,8 +117,8 @@ export function login(email, password) {
   return api.post('/login/', { email, password })
 }
 
-export function register(email, password, password2) {
-  return api.post('/register/', { email, password, password2 })
+export function register(email, password, password2, firstName) {
+  return api.post('/register/', { email, password, password2, first_name: firstName })
 }
 
 export function loginWithGoogle(credential) {
@@ -127,6 +127,12 @@ export function loginWithGoogle(credential) {
 
 export function getMe() {
   return cachedGet('me', () => api.get('/me/'), 30000)
+}
+
+export async function saveFirstName(name) {
+  const res = await api.patch('/me/', { first_name: name })
+  _getCache.delete('me')
+  return res
 }
 
 // Monitors

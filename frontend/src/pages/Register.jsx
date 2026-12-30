@@ -7,6 +7,7 @@ import { register } from '../services/api'
 import { isEmail, saveSession } from '../utils/session'
 
 function Register() {
+  const [firstName, setFirstName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -34,7 +35,7 @@ function Register() {
 
     setLoading(true)
     try {
-      const res = await register(address, password, repeat)
+      const res = await register(address, password, repeat, firstName.trim())
       enter(res.data)
     } catch (err) {
       const data = err.response?.data
@@ -58,6 +59,7 @@ function Register() {
       <p>Free for up to 10 monitors, no card needed. Been here before? <Link to="/login">Sign in</Link></p>
 
       <form onSubmit={handleSubmit}>
+        <Field label="First name (optional)" name="given-name" autoComplete="given-name" required={false} maxLength={30} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
         <Field label="Email" type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" type="password" name="password" autoComplete="new-password" hint="At least 8 characters, and not just numbers." value={password} onChange={(e) => setPassword(e.target.value)} />
         <Field label="Password again" type="password" name="password2" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />

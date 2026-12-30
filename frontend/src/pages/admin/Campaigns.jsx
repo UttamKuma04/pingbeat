@@ -138,7 +138,7 @@ function Draft({ id, saved, audiences, limit, onSent }) {
         <label className="ap-field">
           <span>Message</span>
           <textarea name="body" className="ap-input" style={{ font: 'inherit' }} rows={12} required maxLength={20000} value={form.body} onChange={change} />
-          <small>Leave an empty line between paragraphs. Web addresses turn into links. The logo and a link to stop these emails are added for you.</small>
+          <small>{'{name}'} turns into each person’s first name, or “there” if we don’t know it. Leave an empty line between paragraphs. Web addresses turn into links. The logo and a link to stop these emails are added for you.</small>
         </label>
         <div className="ap-actions">
           <button type="button" className="ap-btn" disabled={busy || to === 0 || !id} onClick={run(async () => { setSending(true) })}>Send to {people(to)}</button>

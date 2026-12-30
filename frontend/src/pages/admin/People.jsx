@@ -93,6 +93,7 @@ export function UserPage() {
       <Note bad>{error}</Note>
       <Facts
         rows={[
+          ['First name', data.first_name || 'Not known'],
           ['Joined', formatWhen(data.joined)],
           ['Last here', seen(data.seen)],
           ['Signs in with', data.password ? 'A password, or Google' : 'Google'],

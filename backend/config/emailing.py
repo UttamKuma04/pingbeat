@@ -26,7 +26,7 @@ def send_transactional_email(subject, text_content, recipient_email, recipient_n
     if brevo_key and brevo_email:
         payload = {
             "sender": {"name": brevo_name, "email": brevo_email},
-            "to": [{"email": recipient_email, "name": recipient_name or recipient_email}],
+            "to": [{"email": recipient_email, **({"name": recipient_name} if recipient_name else {})}],
             "subject": subject,
             "textContent": text_content,
         }

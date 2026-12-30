@@ -20,7 +20,7 @@ const HELPERS = [
   ['Amazon Web Services', 'Runs our server, in Mumbai, India.'],
   ['Supabase', 'Holds our database, in Mumbai, India.'],
   ['Vercel', 'Delivers this website and counts page views without cookies.'],
-  ['Brevo', 'Sends our emails. It gets your email address and the message.'],
+  ['Brevo', 'Sends our emails. It gets your email address, your first name if we have it, and the message.'],
   ['Zoho', 'Runs the mailbox you reach when you write to us.'],
   ['Google', 'Confirms who you are, if you sign in with Google. Also Google Analytics, only if you agree to it.'],
 ]
@@ -60,7 +60,7 @@ function PrivacyPage() {
             <h2>What we collect</h2>
             <div>
               <h3>When you make an account</h3>
-              <p>Your email address and a password. The password is stored scrambled, so we can’t read it. If you sign in with Google, we get your email address from Google and no password.</p>
+              <p>Your email address, a password and, if you give it, your first name, which we use to greet you in emails. The password is stored scrambled, so we can’t read it. If you sign in with Google, we get your email address and first name from Google, and no password.</p>
               <h3>When you use PingBEAT</h3>
               <p>What you type in: the addresses to check, their names and tags, any headers and body to send, and where to send messages. Then what the checks find: when each one ran, the answer, how long it took and why it failed.</p>
               <p>We also keep a record of what’s done in your account, such as signing in or adding a monitor, with the time and IP address, and when you were last here. The people who run PingBEAT can look at it, along with your email address and what you’ve set up. Our admin pages don’t show passwords, or the headers and body you’ve saved.</p>

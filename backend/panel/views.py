@@ -129,6 +129,7 @@ def user_detail(request, pk):
     return Response({
         'id': user.pk,
         'email': user.email or user.username,
+        'first_name': user.first_name,
         'joined': user.date_joined,
         'seen': contact and contact.last_seen_at,
         'active': user.is_active,

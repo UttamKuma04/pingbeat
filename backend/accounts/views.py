@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.tokens import RefreshToken
+from .names import is_name
 from .serializers import EmailTokenObtainPairSerializer, RegisterSerializer, UserSerializer
 from .tasks import send_registration_confirmation_email
 
@@ -116,14 +117,25 @@ def google_login(request):
         user.email = email
         user.save(update_fields=['email'])
 
+    # Google knows their name, so there's no need to ask. One they've set themselves stays.
+    name = str(payload.get('given_name') or '').strip()
+    if name and not user.first_name and is_name(name):
+        user.first_name = name
+        user.save(update_fields=['first_name'])
+
     if created:
         _queue_registration_confirmation_email(user)
 
     return Response(_auth_payload_for_user(request, user), status=status.HTTP_200_OK)
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PATCH'])
 @permission_classes([IsAuthenticated])
 def me(request):
-    """Return the current authenticated user's profile."""
+    """The signed-in user's profile. Only the first name can be changed."""
+    if request.method == 'PATCH':
+        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
     return Response(UserSerializer(request.user).data)
