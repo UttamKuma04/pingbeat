@@ -1,7 +1,6 @@
 import os
 import time
 import ssl
-import socket
 import urllib.parse
 import logging
 import math
@@ -20,6 +19,7 @@ from celery import shared_task
 from accounts.names import first_name, hello
 from config import letters
 from config.emailing import send_transactional_email
+from . import outside
 from .models import Monitor, MonitorLog, Incident, MaintenanceWindow, ApiMetric, ApiMetricSummary
 
 
@@ -77,7 +77,7 @@ def check_ssl_expiry(url_str):
 
         context = ssl.create_default_context()
         # Set a low socket timeout to avoid hanging the celery task
-        with socket.create_connection((hostname, 443), timeout=5) as sock:
+        with outside.connect(hostname, 443, timeout=5) as sock:
             with context.wrap_socket(sock, server_hostname=hostname) as ssock:
                 cert = ssock.getpeercert()
                 if cert:
@@ -184,7 +184,7 @@ def check_monitors(self):
                     req_headers.update(monitor.headers)
                 req_body = monitor.body if monitor.body else None
 
-                response = http_requests.request(
+                response = outside.request(
                     method=monitor.http_method,
                     url=monitor.url,
                     headers=req_headers,
@@ -335,13 +335,13 @@ def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
                     payload = {
                         "content": f"{icon} **[{status_text.upper()}]** Monitor **{monitor.name}** ({monitor.url}) is {status_text.split(' ')[0]}.\n*Details:* {error_message or 'No issues'}"
                     }
-                    http_requests.post(monitor.webhook_url, json=payload, timeout=10)
+                    outside.request('POST', monitor.webhook_url, json=payload, timeout=10)
                 
                 elif monitor.notification_channel == 'slack':
                     payload = {
                         "text": f"{icon} *[{status_text.upper()}]* Monitor *{monitor.name}* ({monitor.url}) is {status_text.split(' ')[0]}.\n*Details:* {error_message or 'No issues'}"
                     }
-                    http_requests.post(monitor.webhook_url, json=payload, timeout=10)
+                    outside.request('POST', monitor.webhook_url, json=payload, timeout=10)
                 
                 elif monitor.notification_channel == 'webhook':
                     payload = {
@@ -354,7 +354,7 @@ def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
                         "error_message": error_message,
                         "timestamp": timezone.now().isoformat()
                     }
-                    http_requests.post(monitor.webhook_url, json=payload, timeout=10)
+                    outside.request('POST', monitor.webhook_url, json=payload, timeout=10)
             except Exception:
                 logger.exception("Failed to send webhook notification for monitor %s", monitor_id)
 

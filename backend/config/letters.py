@@ -55,6 +55,7 @@ def _status(code):
 
 # The website says the same things in frontend/src/utils/reason.js.
 _REASONS = [
+    (r'^Not a public address', lambda m: 'Its address is on a private network, which we can’t check'),
     (r'^Status code assertion failed: expected (\d+), got (\d+)', lambda m: f'It answered {_status(m[2])} instead of {_status(m[1])}'),
     (r"^Keyword assertion failed: '([\s\S]*)' not found", lambda m: f'The page didn’t contain “{m[1]}”'),
     (r'^Response time assertion failed: took ([\d.]+)ms, max allowed (\d+)ms',

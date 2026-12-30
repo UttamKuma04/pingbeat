@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from . import outside
 from .models import (
     Monitor,
     MonitorLog,
@@ -38,6 +39,18 @@ class MonitorSerializer(serializers.ModelSerializer):
             'id', 'is_up', 'last_checked', 'last_response_time', 'last_status_code',
             'status_changed_at', 'created_at', 'ssl_expiry', 'ssl_issuer', 'current_status'
         )
+
+    # Only a first look, for a clear answer while the form is open. The one that
+    # counts is in outside.py, each time we connect.
+    def _public(self, url):
+        if url and not url.lower().startswith(('http://', 'https://')):
+            raise serializers.ValidationError('Start the address with http:// or https://.')
+        if url and outside.looks_internal(url):
+            raise serializers.ValidationError('We can only reach addresses on the public internet, and this one is on a private network.')
+        return url
+
+    validate_url = _public
+    validate_webhook_url = _public
 
     def get_is_up(self, obj):
         if hasattr(obj, 'latest_is_up'):
