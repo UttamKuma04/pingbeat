@@ -62,6 +62,7 @@ function SiteShell({ home = false, children }) {
             <Link to="/about">About</Link>
             <Link to="/apm/doc">Setup guide</Link>
             <Link to="/compare">Compare</Link>
+            <Link to="/cookies">Cookies</Link>
             {!signedIn && <Link to="/login">Sign in</Link>}
             {!signedIn && <Link to="/register">Create an account</Link>}
           </nav>

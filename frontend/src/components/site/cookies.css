@@ -1,0 +1,101 @@
+/* The question about cookies, asked once in the corner of any page. */
+
+.ck {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 55;
+  width: min(27rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.35rem 1.35rem;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.ck h2 {
+  font-size: 1.3rem;
+  font-stretch: 106%;
+  font-weight: 670;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.ck p {
+  margin-top: 0.5rem;
+}
+
+.ck a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* The same weight for both, so neither answer is the easier one to give. */
+.ck-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  max-width: 24rem;
+  margin-top: 1.1rem;
+}
+
+.ck-buttons button {
+  padding: 0.7rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 620;
+  line-height: 1.2;
+}
+
+.ck-buttons button:hover {
+  background: var(--mint);
+}
+
+.ck-buttons button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Room at the end of the page, so nothing is stuck underneath while we wait for an answer. */
+html:has(.ck) {
+  scroll-padding-bottom: 17rem;
+}
+
+body:has(.ck) {
+  padding-bottom: 17rem;
+}
+
+/* The bar for ticked monitors sits in the same place, so it waits above. */
+body:has(.ck) .ap-picked {
+  bottom: 15.5rem;
+}
+
+@media (max-width: 480px) {
+  html:has(.ck) {
+    scroll-padding-bottom: 20rem;
+  }
+
+  body:has(.ck) {
+    padding-bottom: 20rem;
+  }
+
+  body:has(.ck) .ap-picked {
+    bottom: 19.5rem;
+  }
+}
+
+@media print {
+  .ck {
+    display: none;
+  }
+
+  body:has(.ck) {
+    padding-bottom: 0;
+  }
+}

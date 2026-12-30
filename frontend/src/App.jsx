@@ -20,8 +20,10 @@ import LandingPage from './pages/LandingPage'
 import AboutPage from './pages/AboutPage'
 import ComparePage from './pages/ComparePage'
 import CompareHubPage from './pages/CompareHubPage'
+import CookiesPage from './pages/CookiesPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import CookieNotice from './components/site/CookieNotice'
 
 // A dedicated route element (rather than a value computed once in App) so
 // localStorage is re-read fresh every time "/" is navigated to, reflecting
@@ -44,6 +46,7 @@ function App() {
         {/* A route parameter has to fill the whole segment, so ComparePage takes
             "pingbeat-vs-pingdom" apart itself. */}
         <Route path="/compare/:page" element={<ComparePage />} />
+        <Route path="/cookies" element={<CookiesPage />} />
         <Route path="/" element={<HomeRoute />} />
         <Route
           path="/dashboard"
@@ -139,6 +142,7 @@ function App() {
         */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      <CookieNotice />
       <VercelAnalytics />
     </BrowserRouter>
   )

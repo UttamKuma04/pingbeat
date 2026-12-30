@@ -74,6 +74,7 @@ function SettingsPage() {
           </label>
           <Notifications wanted={preferences.notify} onChange={(on) => change('notify', on)} />
         </div>
+        <p style={{ marginTop: '1.25rem' }}><Link to="/cookies" className="ap-link">Cookies and what else we keep here</Link></p>
       </section>
 
       <section className="ap-section">

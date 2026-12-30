@@ -347,6 +347,7 @@
   .ap-bar button,
   .ap-bar a {
     font-weight: 600;
+    white-space: nowrap;
   }
 }
 
@@ -1588,4 +1589,11 @@ textarea.ap-input {
 .ap-filters,
 .ap-filters > * {
   max-width: 100%;
+}
+
+/* No room for the name beside the alerts, so only the bars of the logo show. */
+@media (max-width: 380px) {
+  .ap-bar .ap-brand img {
+    width: 1.75rem;
+  }
 }
