@@ -27,9 +27,9 @@ def send_registration_confirmation_email(user_id):
             ('Share a status page', 'Give your customers one page that shows whether your services are up.'),
         ],
         button=('Add your first monitor', '/monitors/new'),
-        after=[f'If you have a question or something isn’t working as you expect, write to us at {letters.SUPPORT}.'],
+        after=['If you have a question or something isn’t working as you expect, reply to this email.'],
         signed=True,
-        why=f'You’re getting this because someone created a PingBEAT account with this email address. If it wasn’t you, tell us at {letters.SUPPORT}.',
+        why='You’re getting this because someone created a PingBEAT account with this email address. If it wasn’t you, reply and tell us.',
     )
     return send_transactional_email(
         'Welcome to PingBEAT', text, user.email, recipient_name=first_name(user), html_content=html,

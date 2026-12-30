@@ -76,10 +76,11 @@ def reason(error):
     return error or 'The check failed without saying why'
 
 
-def frame(inside, why, colour=PLAIN, preview=''):
-    """The page around an email. `inside` and `why` are HTML; `preview` is text.
+def frame(inside, why, colour=PLAIN):
+    """The page around an email. `inside` and `why` are HTML.
 
-    Tables and inline styles because that's what Outlook and Gmail follow.
+    Tables and inline styles because that's what Outlook and Gmail follow. Few
+    links and nothing hidden, because spam filters count both.
     """
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -90,17 +91,16 @@ def frame(inside, why, colour=PLAIN, preview=''):
 <title>PingBEAT</title>
 </head>
 <body style="margin:0;padding:0;background:#edf2ef">
-<div style="display:none;max-height:0;overflow:hidden">{escape(preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#edf2ef;font-family:Arial,Helvetica,sans-serif">
 <tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;text-align:left">
-<tr><td style="padding:0 0 20px"><a href="{settings.SITE_URL}"><img src="{settings.SITE_URL}/logo.png" alt="PingBEAT" width="140" height="32" style="display:block;border:0"></a></td></tr>
+<tr><td style="padding:0 0 20px"><img src="{settings.SITE_URL}/logo.png" alt="PingBEAT" width="140" height="32" style="display:block;border:0"></td></tr>
 <tr><td style="background:#ffffff;border:1px solid #cfd9d3;border-top:4px solid {colour};padding:32px 28px 16px">
 {inside}
 </td></tr>
 <tr><td style="padding:20px 4px;font-size:13px;line-height:20px;color:#46574f">
 {why}<br>
-<a href="{settings.SITE_URL}" style="color:#46574f">PingBEAT</a> &nbsp;·&nbsp; <a href="{settings.SITE_URL}/privacy" style="color:#46574f">Privacy</a> &nbsp;·&nbsp; <a href="mailto:{SUPPORT}" style="color:#46574f">{SUPPORT}</a>
+PingBEAT &nbsp;·&nbsp; <a href="mailto:{SUPPORT}" style="color:#46574f">{SUPPORT}</a>
 </td></tr>
 </table>
 </td></tr>
@@ -151,4 +151,4 @@ def write(hello, heading, intro, button, why, facts=(), steps=(), after=(), turn
     if signed:
         html.append(f'<p style="{P}">Regards,<br>The PingBEAT team</p>\n')
     foot = escape(why) + (f' <a href="{escape(settings.SITE_URL + turn_off[1])}" style="color:#46574f">{escape(turn_off[0])}</a>' if turn_off else '')
-    return '\n\n'.join(text) + '\n', frame(''.join(html), foot, colour, preview=intro[0])
+    return '\n\n'.join(text) + '\n', frame(''.join(html), foot, colour)

@@ -30,7 +30,7 @@ class NameTests(TestCase):
         cache.clear()
         # The welcome email is sent by hand here, not through the queue.
         queue = mock.patch('accounts.views.send_registration_confirmation_email.delay')
-        queue.start()
+        self.queued = queue.start()
         self.addCleanup(queue.stop)
 
     def sign_up(self, **more):
@@ -79,6 +79,20 @@ class NameTests(TestCase):
             with mock.patch('config.emailing.requests.post', return_value=SimpleNamespace(status_code=201)) as post:
                 send_registration_confirmation_email(user.pk)
             self.assertEqual(post.call_args.kwargs['json']['to'], [to])
+
+    def test_only_addresses_we_know_are_theirs_get_a_welcome(self):
+        self.sign_up()
+        self.queued.assert_not_called()
+        self.google(email='someone@example.com')
+        self.google(email='someone@example.com')
+        self.queued.assert_called_once_with(User.objects.get(username='someone@example.com').pk)
+
+    def test_few_links_and_nothing_hidden(self):
+        self.sign_up()
+        for message in self.every_email(User.objects.get()):
+            html = message.alternatives[0][0]
+            self.assertLessEqual(html.count('href="http'), 2)
+            self.assertNotIn('display:none', html)
 
     def test_google_gives_the_name(self):
         self.sign_up()

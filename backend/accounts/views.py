@@ -54,11 +54,15 @@ def _queue_registration_confirmation_email(user):
 @permission_classes([AllowAny])
 @throttle_classes([AuthRateThrottle])
 def register(request):
-    """Register a new user and return JWT tokens."""
+    """Register a new user and return JWT tokens.
+
+    No welcome email here: nothing shows the address is theirs, and bots sign
+    up with strangers' addresses. Emailing those gets our other emails, alerts
+    included, marked as spam. Google sign-ups do get one.
+    """
     serializer = RegisterSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.save()
-        _queue_registration_confirmation_email(user)
         return Response(_auth_payload_for_user(request, user), status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
