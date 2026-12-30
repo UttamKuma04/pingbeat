@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-const DEFAULT_TITLE = 'PingBEAT — Self-Hosted Uptime Monitoring, APM & Status Pages | 30s Checks';
-const DEFAULT_DESC = 'PingBEAT is a self-hosted uptime monitoring, APM, alerting, and status page platform with 30-second checks, SSL tracking, incident history, and SVG uptime badges.';
+const DEFAULT_TITLE = 'PingBEAT: uptime monitoring, alerts and status pages';
+const DEFAULT_DESC = 'PingBEAT checks your website and APIs around the clock, messages you when something breaks, and keeps a record of every outage. Free to use, or run your own copy.';
 const DEFAULT_CANONICAL = 'https://pingbeat.in';
 // Must be a raster image: Facebook, LinkedIn, X and Slack all ignore SVG
 // og:image values and fall back to no preview card at all.
 const DEFAULT_OG_IMAGE = 'https://pingbeat.in/og-image.png';
-const DEFAULT_OG_IMAGE_ALT = 'PingBEAT — self-hosted uptime monitoring, APM and status pages';
+const DEFAULT_OG_IMAGE_ALT = 'PingBEAT: uptime monitoring, alerts and status pages';
 const DEFAULT_ROBOTS = 'index, follow';
 
 const setMetaTag = (attrName, attrVal, content) => {

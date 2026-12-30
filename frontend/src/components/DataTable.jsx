@@ -1,131 +1,102 @@
 import React, { useMemo, useState } from 'react'
-import EmptyState from './EmptyState'
+import { Empty } from './app/ui'
 
+function compare(a, b) {
+  if (a === b) return 0
+  if (a == null) return -1
+  if (b == null) return 1
+  return a > b ? 1 : -1
+}
+
+// Pass a module-level `columns` array: the sort below is memoised on it.
 function DataTable({
-  columns = [],
-  rows = [],
-  rowKey = 'id',
+  columns,
+  rows,
+  rowKey = (row) => row.id,
   pageSize = 10,
-  emptyTitle = 'No rows found',
+  emptyTitle = 'Nothing here yet',
   onRowClick,
-  renderExpanded,
   defaultSortKey,
   defaultSortDir = 'asc',
 }) {
-  const [sortKey, setSortKey] = useState(defaultSortKey || columns[0]?.key || '')
+  const [sortKey, setSortKey] = useState(defaultSortKey || columns[0].key)
   const [sortDir, setSortDir] = useState(defaultSortDir)
   const [page, setPage] = useState(1)
-  const [expanded, setExpanded] = useState(null)
 
   const sortedRows = useMemo(() => {
     const column = columns.find((item) => item.key === sortKey)
-    if (!column || column.sortable === false) return rows
-    return [...rows].sort((a, b) => {
-      const aValue = column.sortValue ? column.sortValue(a) : a[sortKey]
-      const bValue = column.sortValue ? column.sortValue(b) : b[sortKey]
-      if (aValue === bValue) return 0
-      const result = aValue > bValue ? 1 : -1
-      return sortDir === 'asc' ? result : -result
-    })
+    const valueOf = column.sortValue || ((row) => row[sortKey])
+    const direction = sortDir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => direction * compare(valueOf(a), valueOf(b)))
   }, [columns, rows, sortDir, sortKey])
 
   const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize))
-  const safePage = Math.min(page, pageCount)
-  const pagedRows = sortedRows.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const current = Math.min(page, pageCount)
+  const first = (current - 1) * pageSize
+  const pagedRows = sortedRows.slice(first, first + pageSize)
 
-  function toggleSort(column) {
-    if (column.sortable === false) return
-    if (sortKey === column.key) {
-      setSortDir((dir) => (dir === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortKey(column.key)
-      setSortDir('asc')
-    }
+  function sortBy(key) {
+    setSortDir(sortKey === key && sortDir === 'asc' ? 'desc' : 'asc')
+    setSortKey(key)
     setPage(1)
   }
 
-  if (rows.length === 0) {
-    return <EmptyState title={emptyTitle} />
-  }
+  if (rows.length === 0) return <Empty title={emptyTitle} />
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+    <>
+      <div className="ap-table-wrap">
+        <table className="ap-table">
+          <thead>
             <tr>
-              {columns.map((column) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  className={`px-4 py-3 font-semibold ${column.align === 'right' ? 'text-right' : 'text-left'} ${column.sortable === false ? '' : 'cursor-pointer select-none hover:text-slate-900'}`}
-                  onClick={() => toggleSort(column)}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    {column.header}
-                    {sortKey === column.key && <span>{sortDir === 'asc' ? '↑' : '↓'}</span>}
-                  </span>
-                </th>
-              ))}
+              {columns.map((column) => {
+                const sorted = sortKey === column.key
+                return (
+                  <th
+                    key={column.key}
+                    scope="col"
+                    className={column.align === 'right' ? 'is-num' : undefined}
+                    aria-sort={sorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    <button type="button" onClick={() => sortBy(column.key)}>
+                      {column.header}{sorted && (sortDir === 'asc' ? ' ↑' : ' ↓')}
+                    </button>
+                  </th>
+                )
+              })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {pagedRows.map((row, index) => {
-              const key = typeof rowKey === 'function' ? rowKey(row) : row[rowKey] ?? index
-              const isExpanded = expanded === key
-              return (
-                <React.Fragment key={key}>
-                  <tr
-                    className={`transition hover:bg-slate-50 ${onRowClick || renderExpanded ? 'cursor-pointer' : ''}`}
-                    onClick={() => {
-                      if (renderExpanded) setExpanded(isExpanded ? null : key)
-                      onRowClick?.(row)
-                    }}
-                  >
-                    {columns.map((column) => (
-                      <td key={column.key} className={`px-4 py-3 ${column.align === 'right' ? 'text-right' : 'text-left'}`}>
-                        {column.render ? column.render(row) : row[column.key]}
-                      </td>
-                    ))}
-                  </tr>
-                  {isExpanded && renderExpanded && (
-                    <tr>
-                      <td colSpan={columns.length} className="bg-slate-50 px-4 py-4">
-                        {renderExpanded(row)}
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              )
-            })}
+          <tbody>
+            {pagedRows.map((row) => (
+              <tr
+                key={rowKey(row)}
+                className={onRowClick ? 'is-clickable' : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick && (() => onRowClick(row))}
+                onKeyDown={onRowClick && ((event) => {
+                  if (event.key === 'Enter' && event.target === event.currentTarget) onRowClick(row)
+                })}
+              >
+                {columns.map((column) => (
+                  <td key={column.key} className={column.align === 'right' ? 'is-num' : undefined}>
+                    {column.render ? column.render(row) : row[column.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-500">
-          Showing {sortedRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1}-{Math.min(safePage * pageSize, sortedRows.length)} of {sortedRows.length}
-        </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            disabled={safePage === 1}
-            className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="text-xs font-semibold text-slate-500">{safePage} / {pageCount}</span>
-          <button
-            type="button"
-            onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
-            disabled={safePage === pageCount}
-            className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
+      {pageCount > 1 && (
+        <div className="ap-pager">
+          <span>{first + 1} to {Math.min(first + pageSize, sortedRows.length)} of {sortedRows.length}</span>
+          <div>
+            <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>Back</button>
+            <button type="button" disabled={current === pageCount} onClick={() => setPage(current + 1)}>Next</button>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   )
 }
 

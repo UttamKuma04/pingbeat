@@ -1,221 +1,145 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import Navbar from '../components/Navbar'
-import DataTable from '../components/DataTable'
-import FilterChips from '../components/FilterChips'
-import EmptyState from '../components/EmptyState'
 import { getLogs, getMonitors } from '../services/api'
+import DataTable from '../components/DataTable'
+import { checkState, State, STATE_WORDS } from '../components/app/State'
+import { Facts, Loading, Note, Panel } from '../components/app/ui'
+import { rowsOf } from '../utils/response'
+import { formatWhen } from '../utils/when'
+import { plainReason } from '../utils/reason'
 
-function getLogStatus(log) {
-  if (log.status === 'maintenance') return 'MAINTENANCE'
-  if (log.is_up === true) return 'UP'
-  if (log.is_up === false) return 'DOWN'
-  return 'UNKNOWN'
-}
+const ANY = { search: '', monitor: '', state: '', code: '', slowest: 0 }
+const SLOWEST = 10000
 
-// Module-level so DataTable's internal sort useMemo (keyed on the columns
-// prop) actually memoizes instead of re-sorting every render.
-const LOG_TABLE_COLUMNS = [
-  { key: 'checked_at', header: 'Timestamp', render: (row) => <span className="text-xs text-slate-600">{new Date(row.checked_at).toLocaleString()}</span> },
-  { key: 'monitor_name', header: 'Monitor', render: (row) => <span className="font-semibold text-slate-900">{row.monitor_name}</span> },
-  { key: 'status', header: 'Status', render: (row) => <span className={`rounded-full px-2 py-1 text-xs font-bold ${getLogStatus(row) === 'UP' ? 'bg-emerald-50 text-emerald-700' : getLogStatus(row) === 'DOWN' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>{getLogStatus(row)}</span> },
-  { key: 'status_code', header: 'Code', align: 'right', render: (row) => <span className="font-mono text-xs">{row.status_code || '-'}</span> },
-  { key: 'response_time_ms', header: 'Latency', align: 'right', render: (row) => <span className="font-mono text-xs">{row.response_time_ms !== null && row.response_time_ms !== undefined ? `${row.response_time_ms} ms` : '-'}</span> },
-  { key: 'region', header: 'Region', render: (row) => <span className="font-mono text-xs text-slate-500">{row.region || 'default'}</span> },
+const COLUMNS = [
+  { key: 'checked_at', header: 'When', render: (log) => formatWhen(log.checked_at) },
+  { key: 'monitor_name', header: 'Monitor', render: (log) => <strong>{log.monitor_name}</strong> },
+  { key: 'state', header: 'Result', render: (log) => <State state={log.state} /> },
+  { key: 'status_code', header: 'Answer', align: 'right', render: (log) => log.status_code || '–' },
+  { key: 'response_time_ms', header: 'Took', align: 'right', render: (log) => (log.response_time_ms != null ? `${Math.round(log.response_time_ms)} ms` : '–') },
+  { key: 'reason', header: 'Why', render: (log) => <div className="ap-cell-long">{log.reason}</div> },
 ]
 
 function LogsExplorer() {
   const [logs, setLogs] = useState([])
   const [monitors, setMonitors] = useState([])
-  const [selectedLog, setSelectedLog] = useState(null)
+  const [filters, setFilters] = useState(ANY)
+  const [opened, setOpened] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [monitorId, setMonitorId] = useState('')
-  const [status, setStatus] = useState('ALL')
-  const [codeClass, setCodeClass] = useState('ALL')
-  const [maxResponse, setMaxResponse] = useState(5000)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    Promise.all([getLogs(), getMonitors()])
-      .then(([logsRes, monitorsRes]) => {
-        setLogs(logsRes.data.results || logsRes.data || [])
-        setMonitors(monitorsRes.data.results || monitorsRes.data || [])
-      })
-      .catch(() => setError('Failed to load logs.'))
-      .finally(() => setLoading(false))
+    getMonitors().then((res) => setMonitors(rowsOf(res))).catch(() => {})
   }, [])
 
-  const monitorMap = useMemo(() => Object.fromEntries(monitors.map((monitor) => [monitor.id, monitor])), [monitors])
-  const rows = useMemo(() => logs.map((log) => ({
-    ...log,
-    monitor_name: log.monitor_name || monitorMap[log.monitor]?.name || monitorMap[log.monitor_id]?.name || `Monitor ${log.monitor || log.monitor_id || ''}`,
-  })), [logs, monitorMap])
+  // The server answers with the newest 50, so picking a monitor asks again to
+  // get 50 of its own rather than its share of the first 50.
+  useEffect(() => {
+    let current = true
+    setLoading(true)
+    getLogs(filters.monitor)
+      .then((res) => {
+        if (!current) return
+        setLogs(rowsOf(res))
+        setError('')
+      })
+      .catch(() => { if (current) setError('We couldn’t fetch the checks. Reload to try again.') })
+      .finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [filters.monitor])
 
-  const filtered = rows.filter((log) => {
-    const text = `${log.monitor_name} ${log.error_message || ''} ${log.failure_reason || ''} ${log.region || ''}`.toLowerCase()
-    if (search && !text.includes(search.toLowerCase())) return false
-    if (monitorId && String(log.monitor || log.monitor_id) !== String(monitorId)) return false
-    if (status !== 'ALL' && getLogStatus(log) !== status) return false
-    if ((log.response_time_ms || 0) > Number(maxResponse)) return false
-    if (codeClass !== 'ALL') {
-      const code = Number(log.status_code || 0)
-      if (codeClass === '2xx' && (code < 200 || code >= 300)) return false
-      if (codeClass === '3xx' && (code < 300 || code >= 400)) return false
-      if (codeClass === '4xx' && (code < 400 || code >= 500)) return false
-      if (codeClass === '5xx' && code < 500) return false
-    }
-    return true
-  })
+  const rows = useMemo(() => {
+    const names = Object.fromEntries(monitors.map((m) => [m.id, m.name]))
+    return logs.map((log) => ({
+      ...log,
+      monitor_name: names[log.monitor] || `Monitor ${log.monitor}`,
+      state: checkState(log),
+      raw: log.failure_reason || log.error_message || '',
+      reason: plainReason(log.failure_reason || log.error_message),
+    }))
+  }, [logs, monitors])
 
-  function countBy(items, getter) {
-    return items.reduce((acc, item) => {
-      const key = getter(item) || 'Unknown'
-      acc[key] = (acc[key] || 0) + 1
-      return acc
-    }, {})
-  }
+  const needle = filters.search.trim().toLowerCase()
+  const shown = useMemo(() => rows.filter((log) => {
+    if (needle && !`${log.monitor_name} ${log.reason} ${log.raw} ${log.region || ''}`.toLowerCase().includes(needle)) return false
+    if (filters.state && log.state !== filters.state) return false
+    if (filters.code && String(log.status_code || '').charAt(0) !== filters.code) return false
+    return (log.response_time_ms || 0) >= filters.slowest
+  }), [rows, needle, filters.state, filters.code, filters.slowest])
 
-  const statusFacet = countBy(rows, getLogStatus)
-  const codeFacet = countBy(rows, (log) => log.status_code || 'None')
-  const monitorFacet = countBy(rows, (log) => log.monitor_name)
-  const regionFacet = countBy(rows, (log) => log.region || 'default')
+  const set = (name) => (event) => setFilters({ ...filters, [name]: event.target.value })
+  const count = (state) => rows.filter((log) => log.state === state).length
+  const changed = Object.keys(ANY).some((key) => filters[key] !== ANY[key])
 
-  const Facet = ({ title, values, onSelect }) => (
-    <div className="border-b border-slate-200 py-4 last:border-0">
-      <h3 className="mb-3 text-xs font-bold uppercase text-slate-500">{title}</h3>
-      <div className="space-y-2">
-        {Object.entries(values).slice(0, 8).map(([key, value]) => (
-          <button key={key} type="button" onClick={() => onSelect(key)} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50">
-            <span className="truncate">{key}</span>
-            <span className="font-mono font-bold text-slate-900">{value}</span>
-          </button>
-        ))}
+  return (
+    <>
+      <h1>Every check, as it happened</h1>
+      <p className="ap-soft" style={{ marginTop: '0.6rem', maxWidth: '42rem' }}>
+        The newest 50. Pick a monitor to see its own last 50, or open the monitor to download everything it has.
+      </p>
+      <Note bad>{error}</Note>
+
+      <div className="ap-head" style={{ marginTop: '2rem' }}>
+        <div className="ap-tabs" role="group" aria-label="Result">
+          {[['', 'All'], ['up', 'Up'], ['down', 'Down'], ['maintenance', 'Planned work']].map(([key, label]) => (
+            <button key={label} type="button" aria-pressed={filters.state === key} onClick={() => setFilters({ ...filters, state: key })}>
+              {label} {key ? count(key) : rows.length}
+            </button>
+          ))}
+        </div>
+        <div className="ap-filters">
+          <input type="search" className="ap-input is-auto" value={filters.search} onChange={set('search')} placeholder="Words in the reason" aria-label="Search the checks" />
+          <select className="ap-input is-auto" value={filters.monitor} onChange={set('monitor')} aria-label="Monitor">
+            <option value="">Any monitor</option>
+            {monitors.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <select className="ap-input is-auto" value={filters.code} onChange={set('code')} aria-label="Answer code">
+            <option value="">Any answer</option>
+            <option value="2">200s, fine</option>
+            <option value="3">300s, moved</option>
+            <option value="4">400s, refused</option>
+            <option value="5">500s, broken</option>
+          </select>
+        </div>
       </div>
-    </div>
-  )
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-950">Logs Explorer</h1>
-          <p className="mt-1 text-sm text-slate-600">Search uptime check results, inspect failures, and filter by monitor, status, response time, or code class.</p>
-        </div>
+      <div className="ap-actions" style={{ marginTop: '1.25rem' }}>
+        <label className="ap-actions">
+          <span>{filters.slowest ? `Took ${filters.slowest} ms or longer` : 'However long it took'}</span>
+          <input type="range" min="0" max={SLOWEST} step="100" value={filters.slowest} onChange={(event) => setFilters({ ...filters, slowest: Number(event.target.value) })} />
+        </label>
+        {changed && <button type="button" className="ap-link" onClick={() => setFilters(ANY)}>Clear filters</button>}
+      </div>
 
-        {error && <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {loading
+        ? <Loading>Fetching the checks</Loading>
+        : !error && <DataTable columns={COLUMNS} rows={shown} pageSize={25} defaultSortDir="desc" onRowClick={setOpened} emptyTitle={rows.length ? 'No check fits that.' : 'No checks yet.'} />}
 
-        <div className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[280px_1fr]">
-          <aside className="rounded-lg border border-slate-200 bg-white px-4 shadow-sm">
-            <Facet title="Status" values={statusFacet} onSelect={(key) => setStatus(key)} />
-            <Facet title="Status Code" values={codeFacet} onSelect={(key) => setCodeClass(`${String(key).charAt(0)}xx`)} />
-            <Facet title="Monitor" values={monitorFacet} onSelect={(key) => {
-              const monitor = monitors.find((item) => item.name === key)
-              if (monitor) setMonitorId(String(monitor.id))
-            }} />
-            <Facet title="Region" values={regionFacet} onSelect={(key) => setSearch(key)} />
-          </aside>
-
-          <section className="space-y-4">
-            <div className="glass-card p-4">
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_180px_150px_150px]">
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages, monitor, region..." className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm" />
-                <select value={monitorId} onChange={(event) => setMonitorId(event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-                  <option value="">All monitors</option>
-                  {monitors.map((monitor) => <option key={monitor.id} value={monitor.id}>{monitor.name}</option>)}
-                </select>
-                <select value={status} onChange={(event) => setStatus(event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-                  <option value="ALL">All statuses</option>
-                  <option value="UP">UP</option>
-                  <option value="DOWN">DOWN</option>
-                  <option value="MAINTENANCE">Maintenance</option>
-                </select>
-                <select value={codeClass} onChange={(event) => setCodeClass(event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm">
-                  <option value="ALL">All codes</option>
-                  <option value="2xx">2xx</option>
-                  <option value="3xx">3xx</option>
-                  <option value="4xx">4xx</option>
-                  <option value="5xx">5xx</option>
-                </select>
-              </div>
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <label className="text-xs font-bold uppercase text-slate-500">Max response {maxResponse}ms</label>
-                <input type="range" min="50" max="10000" step="50" value={maxResponse} onChange={(event) => setMaxResponse(event.target.value)} className="w-full accent-emerald-600" />
-              </div>
-            </div>
-
-            <FilterChips
-              chips={[
-                { key: 'search', label: 'Search', value: search },
-                { key: 'status', label: 'Status', value: status },
-                { key: 'code', label: 'Code', value: codeClass },
-                { key: 'monitor', label: 'Monitor', value: monitorId && monitors.find((monitor) => String(monitor.id) === String(monitorId))?.name },
-              ]}
-              onRemove={(key) => {
-                if (key === 'search') setSearch('')
-                if (key === 'status') setStatus('ALL')
-                if (key === 'code') setCodeClass('ALL')
-                if (key === 'monitor') setMonitorId('')
-              }}
-              onClear={() => {
-                setSearch('')
-                setStatus('ALL')
-                setCodeClass('ALL')
-                setMonitorId('')
-              }}
-            />
-
-            {loading ? (
-              <EmptyState title="Loading logs..." />
-            ) : (
-              <DataTable
-                rows={filtered}
-                rowKey={(row) => row.id || `${row.monitor_name}-${row.checked_at}`}
-                emptyTitle="No logs match these filters"
-                onRowClick={setSelectedLog}
-                columns={LOG_TABLE_COLUMNS}
-                renderExpanded={(row) => (
-                  <pre className="overflow-x-auto rounded bg-slate-950 p-4 text-xs text-slate-100">{JSON.stringify(row, null, 2)}</pre>
-                )}
-              />
-            )}
-          </section>
-        </div>
-
-        {selectedLog && (
-          <div className="fixed inset-y-0 right-0 z-[70] w-full max-w-md border-l border-slate-200 bg-white p-5 shadow-2xl">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-bold text-slate-950">Log Detail</h2>
-                <p className="text-sm text-slate-500">{selectedLog.monitor_name}</p>
-              </div>
-              <button type="button" onClick={() => setSelectedLog(null)} className="rounded border border-slate-200 px-2 py-1 text-sm text-slate-600">Close</button>
-            </div>
-            <div className="space-y-3 text-sm">
-              <Detail label="Timestamp" value={new Date(selectedLog.checked_at).toLocaleString()} />
-              <Detail label="Status" value={getLogStatus(selectedLog)} />
-              <Detail label="Status code" value={selectedLog.status_code || '-'} />
-              <Detail label="Response time" value={selectedLog.response_time_ms !== null ? `${selectedLog.response_time_ms} ms` : '-'} />
-              <Detail label="Region" value={selectedLog.region || 'default'} />
-              <Detail label="Error" value={selectedLog.failure_reason || selectedLog.error_message || 'None'} />
-              {selectedLog.monitor || selectedLog.monitor_id ? (
-                <Link to={`/monitors/${selectedLog.monitor || selectedLog.monitor_id}`} className="inline-flex rounded-lg bg-slate-950 px-3 py-2 text-xs font-semibold text-white">View Monitor</Link>
-              ) : null}
-            </div>
+      {opened && (
+        <Panel title="One check" side onClose={() => setOpened(null)}>
+          <h2>{opened.monitor_name}</h2>
+          <Facts
+            rows={[
+              ['When', new Date(opened.checked_at).toLocaleString()],
+              ['Result', STATE_WORDS[opened.state]],
+              ['Answer', opened.status_code || 'none'],
+              ['Took', opened.response_time_ms != null ? `${opened.response_time_ms} ms` : 'no answer'],
+              ['Why', opened.reason || 'nothing went wrong'],
+              ['Checked from', opened.region || 'default'],
+              opened.ssl_days_remaining != null && ['Certificate', `${opened.ssl_days_remaining} days left`],
+            ].filter(Boolean)}
+          />
+          <details style={{ margin: '1.25rem 0' }}>
+            <summary className="ap-link">Raw record</summary>
+            <pre className="ap-code" style={{ marginTop: '0.75rem' }}>{JSON.stringify(logs.find((log) => log.id === opened.id), null, 2)}</pre>
+          </details>
+          <div className="ap-actions">
+            <Link to={`/monitors/${opened.monitor}`} className="ap-btn">Open the monitor</Link>
+            <button type="button" className="ap-link" onClick={() => setOpened(null)}>Close</button>
           </div>
-        )}
-      </main>
-    </div>
-  )
-}
-
-function Detail({ label, value }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-      <p className="text-xs font-bold uppercase text-slate-500">{label}</p>
-      <p className="mt-1 break-words font-mono text-xs text-slate-800">{value}</p>
-    </div>
+        </Panel>
+      )}
+    </>
   )
 }
 

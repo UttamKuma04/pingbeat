@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { GOOGLE_CLIENT_ID, loginWithGoogle } from '../services/api'
 
 const GOOGLE_SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
@@ -48,12 +48,13 @@ function getAuthErrorMessage(error) {
     }
   }
 
-  return 'Google sign-in failed. Please try again.'
+  return 'Google sign-in didn’t work. Try again.'
 }
 
 function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
   const buttonRef = useRef(null)
   const mountedRef = useRef(false)
+  const [unavailable, setUnavailable] = useState(false)
   const onSuccessRef = useRef(onSuccess)
   const onErrorRef = useRef(onError)
 
@@ -82,7 +83,7 @@ function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
           client_id: GOOGLE_CLIENT_ID,
           callback: async (response) => {
             if (!response?.credential) {
-              onErrorRef.current?.('Google sign-in did not return a credential.')
+              onErrorRef.current?.('Google didn’t confirm who you are. Try again.')
               return
             }
 
@@ -109,7 +110,7 @@ function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
         })
       } catch (error) {
         if (mountedRef.current) {
-          onErrorRef.current?.('Google sign-in is unavailable right now.')
+          setUnavailable(true)
         }
       }
     }
@@ -127,7 +128,9 @@ function GoogleLoginButton({ onSuccess, onError, text = 'continue_with' }) {
 
   return (
     <div className="w-full">
-      <div ref={buttonRef} className="flex min-h-[44px] w-full justify-center" />
+      {unavailable
+        ? <p>It isn’t loading right now. You can still use your email.</p>
+        : <div ref={buttonRef} className="flex min-h-[44px] w-full justify-start" />}
     </div>
   )
 }

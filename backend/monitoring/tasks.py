@@ -309,7 +309,7 @@ def send_monitor_alert(monitor_id, previous_is_up, is_up, error_message=''):
                     
                     <tr>
                         <td style="padding:30px;text-align:center;border-bottom:1px solid #e5e7eb;">
-                            <img src="https://www.pingbeat.in/logo.svg"
+                            <img src="https://www.pingbeat.in/logo.png"
                                  alt="PingBEAT"
                                  height="42">
                         </td>

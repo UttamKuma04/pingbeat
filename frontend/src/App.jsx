@@ -41,12 +41,14 @@ function App() {
         <Route path="/about" element={<AboutPage />} />
         {/* SEO: Comparison pages — highest-intent traffic */}
         <Route path="/compare" element={<CompareHubPage />} />
-        <Route path="/compare/pingbeat-vs-:slug" element={<ComparePage />} />
+        {/* A route parameter has to fill the whole segment, so ComparePage takes
+            "pingbeat-vs-pingdom" apart itself. */}
+        <Route path="/compare/:page" element={<ComparePage />} />
         <Route path="/" element={<HomeRoute />} />
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Monitors">
               <Dashboard />
             </ProtectedRoute>
           }
@@ -54,7 +56,7 @@ function App() {
         <Route
           path="/analytics"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Trends">
               <Analytics />
             </ProtectedRoute>
           }
@@ -67,7 +69,7 @@ function App() {
         <Route
           path="/apm"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Requests">
               <ApmDashboard />
             </ProtectedRoute>
           }
@@ -75,7 +77,7 @@ function App() {
         <Route
           path="/incidents"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Incidents">
               <IncidentsPage />
             </ProtectedRoute>
           }
@@ -83,7 +85,7 @@ function App() {
         <Route
           path="/logs"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Check log">
               <LogsExplorer />
             </ProtectedRoute>
           }
@@ -91,7 +93,7 @@ function App() {
         <Route
           path="/settings"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Settings">
               <SettingsPage />
             </ProtectedRoute>
           }
@@ -99,7 +101,7 @@ function App() {
         <Route
           path="/status-pages"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Status pages">
               <StatusPageManager />
             </ProtectedRoute>
           }
@@ -107,15 +109,15 @@ function App() {
         <Route
           path="/monitors/new"
           element={
-            <ProtectedRoute>
-              <CreateMonitor />
+            <ProtectedRoute title="New monitor">
+              <CreateMonitor key="new" />
             </ProtectedRoute>
           }
         />
         <Route
           path="/monitors/:id"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute title="Monitor">
               <MonitorDetail />
             </ProtectedRoute>
           }
@@ -123,8 +125,8 @@ function App() {
         <Route
           path="/monitors/:id/edit"
           element={
-            <ProtectedRoute>
-              <CreateMonitor editMode />
+            <ProtectedRoute title="Edit monitor">
+              <CreateMonitor key="edit" />
             </ProtectedRoute>
           }
         />

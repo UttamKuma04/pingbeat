@@ -1,11 +1,10 @@
 import React from 'react'
 import { Navigate } from 'react-router-dom'
+import AppShell from './app/AppShell'
 import SeoHead from './SeoHead'
 
-function ProtectedRoute({ children }) {
-  const token = localStorage.getItem('access_token')
-
-  if (!token) {
+function ProtectedRoute({ title, children }) {
+  if (!localStorage.getItem('access_token')) {
     return <Navigate to="/login" replace />
   }
 
@@ -15,8 +14,8 @@ function ProtectedRoute({ children }) {
   // the meta tag is what actually keeps them out of the index.
   return (
     <>
-      <SeoHead robots="noindex, nofollow" />
-      {children}
+      <SeoHead title={`${title} · PingBEAT`} robots="noindex, nofollow" />
+      <AppShell>{children}</AppShell>
     </>
   )
 }

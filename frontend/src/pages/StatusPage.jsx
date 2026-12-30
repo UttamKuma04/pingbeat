@@ -1,236 +1,169 @@
-import React, { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { getPublicStatus } from '../services/api'
 import SeoHead from '../components/SeoHead'
+import { formatSpan } from '../utils/duration'
+import { daysUntil, formatWhen } from '../utils/when'
+import './landing.css'
+import './site.css'
+import { plainReason } from '../utils/reason'
+
+const DAY_WORDS = { UP: 'no problems', DOWN: 'had an outage', NO_DATA: 'no record' }
+
+// Dates arrive as YYYY-MM-DD. Read as local, so they don't slip back a day
+// for anyone west of Greenwich.
+const dayLabel = (date) => new Date(`${date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+
+function serviceState(monitor) {
+  if (monitor.is_active === false) return ['paused', 'Paused']
+  if (monitor.is_up === true) return ['up', 'Working']
+  if (monitor.is_up === false) return ['down', 'Down']
+  return ['new', 'Not checked yet']
+}
+
+function headline(monitors) {
+  const watched = monitors.filter((m) => m.is_active !== false)
+  const down = watched.filter((m) => m.is_up === false)
+  if (down.length === 1) return ['down', `${down[0].name} is down.`]
+  if (down.length > 1) return ['down', `${down.length} services are down.`]
+  if (!monitors.length) return ['quiet', 'Nothing is listed here yet.']
+  if (!watched.length) return ['quiet', 'Checks are paused.']
+  if (watched.some((m) => m.is_up !== true)) return ['quiet', 'Waiting for the first checks.']
+  return ['up', 'Everything is working.']
+}
+
+// Checks are only kept for so long, so the oldest of the 90 days sent are often
+// blank. Start at the first day with a record, but show at least a month.
+function daysOnRecord(days) {
+  const first = days.findIndex((d) => d.status !== 'NO_DATA')
+  return days.slice(Math.min(first === -1 ? days.length : first, days.length - 30))
+}
+
+function Service({ monitor }) {
+  const [picked, setPicked] = useState(null)
+  const [state, word] = serviceState(monitor)
+  const days = daysOnRecord(monitor.status_history || [])
+  const day = picked === null ? null : days[picked]
+  const outages = days.filter((d) => d.status === 'DOWN').length
+  const certDays = monitor.ssl_expiry ? daysUntil(monitor.ssl_expiry) : null
+
+  return (
+    <li className="st-service">
+      <div className="st-service-head">
+        <h3>{monitor.name}</h3>
+        <strong className={`st-state is-${state}`}>{word}</strong>
+      </div>
+      <div
+        className="st-days"
+        role="img"
+        aria-label={`Last ${days.length} days: ${outages === 0 ? 'no outages recorded' : `outages on ${outages} ${outages === 1 ? 'day' : 'days'}`}`}
+        onMouseLeave={() => setPicked(null)}
+      >
+        {days.map((d, i) => <i key={d.date} className={`is-${d.status.toLowerCase()}`} onMouseEnter={() => setPicked(i)} onClick={() => setPicked(i)} />)}
+      </div>
+      <div className="st-service-foot">
+        <span>{day ? `${dayLabel(day.date)}: ${DAY_WORDS[day.status] || DAY_WORDS.NO_DATA}` : `Last ${days.length} days`}</span>
+        <span>{typeof monitor.sla_90d === 'number' ? `Up ${monitor.sla_90d}% of the time on record` : 'No record yet'}</span>
+      </div>
+      <p className="st-service-more">
+        <span className="st-wrap">{monitor.url}</span>
+        {certDays !== null && (
+          <span>{certDays < 0 ? 'Certificate has expired' : `Certificate good for ${certDays} more ${certDays === 1 ? 'day' : 'days'}`}</span>
+        )}
+      </p>
+    </li>
+  )
+}
 
 function StatusPage() {
   const { slug } = useParams()
   const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [hoveredTile, setHoveredTile] = useState(null) // { monitorId, date, status }
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
-    fetchPublicStatus()
+    let current = true
+    setData(null)
+    setFailure('')
+    getPublicStatus(slug)
+      .then((res) => { if (current) setData(res.data) })
+      .catch((err) => { if (current) setFailure(err.response?.status === 404 ? 'missing' : 'offline') })
+    return () => { current = false }
   }, [slug])
 
-  async function fetchPublicStatus() {
-    try {
-      const res = await getPublicStatus(slug)
-      setData(res.data)
-    } catch (err) {
-      setError('Status page not found or private.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function getSlaColor(val) {
-    if (val === null || val === undefined) return 'text-slate-500'
-    if (val >= 99.9) return 'text-emerald-600'
-    if (val >= 99) return 'text-cyan-600'
-    if (val >= 95) return 'text-amber-600'
-    return 'text-red-600'
-  }
-
-  if (loading) {
+  if (failure) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <svg className="animate-spin h-8 w-8 text-emerald-600" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+      <div className="lp st-status">
+        {/* A missing page must not inherit the site-wide "index, follow". */}
+        <SeoHead title="Status page unavailable | PingBEAT" description="This status page is private or doesn’t exist." robots="noindex, follow" />
+        <main className="st-status-body">
+          <h1>{failure === 'missing' ? 'There’s no public status page here.' : 'We couldn’t load this page.'}</h1>
+          <p>
+            {failure === 'missing'
+              ? 'It may be private, or the address may be slightly off. Check it with whoever sent you.'
+              : 'Try again in a moment.'}
+          </p>
+        </main>
       </div>
     )
   }
 
-  if (error || !data) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        {/* A missing or private status page must not be indexed under the
-            site-wide "index, follow" default it would otherwise inherit. */}
-        <SeoHead
-          title="Status Page Unavailable — PingBEAT"
-          description="This status page is private or does not exist."
-          robots="noindex, follow"
-        />
-        <div className="glass-card max-w-md w-full p-8 text-center border-red-200">
-          <div className="w-12 h-12 bg-red-50 border border-red-200 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-6 h-6 text-red-650" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <h2 className="text-xl font-bold text-slate-900 mb-2">Unavailable</h2>
-          <p className="text-slate-600 text-sm">{error || 'This status page is not public.'}</p>
-        </div>
-      </div>
-    )
+  if (!data) {
+    return <div className="lp st-status"><main className="st-status-body"><p role="status">Loading…</p></main></div>
   }
-
-  const hasMonitors = data.monitors.length > 0
-  const allUp = data.monitors.every((m) => m.is_active === false || m.is_up === true)
-  const anyDown = data.monitors.some((m) => m.is_active === true && m.is_up === false)
 
   const canonical = `https://pingbeat.in/status/${slug}`
-  const statusSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    name: `${data.title} — Live Service Status`,
-    description: `Real-time service availability, active incidents, and 90-day historical uptime for ${data.title}.`,
-    url: canonical,
-    isPartOf: {
-      '@type': 'WebSite',
-      name: 'PingBEAT',
-      url: 'https://pingbeat.in',
-    },
-  }
+  const description = `Whether ${data.title} is working right now, and how it has been doing lately.`
+  const [tone, line] = headline(data.monitors)
+  const checked = data.monitors.map((m) => m.last_checked).filter(Boolean).sort().pop()
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col justify-between">
+    <div className="lp st-status">
       <SeoHead
-        title={`${data.title} — Live Service Status | Powered by PingBEAT`}
-        description={`Real-time service availability, active incidents, and 90-day historical uptime for ${data.title}. Powered by PingBEAT self-hosted monitoring.`}
+        title={`${data.title} status`}
+        description={description}
         canonical={canonical}
         robots="index, follow"
-        jsonLd={statusSchema}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: `${data.title} status`,
+          description,
+          url: canonical,
+          isPartOf: { '@type': 'WebSite', name: 'PingBEAT', url: 'https://pingbeat.in' },
+        }}
       />
-      <div className="max-w-4xl mx-auto w-full px-4 py-8 sm:py-12">
-        {/* Header Title */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-3.5 h-3.5 bg-emerald-500 rounded-full pulse-green"></div>
-          <h1 className="text-2xl font-bold text-slate-900">{data.title}</h1>
+      <header className={`st-status-now is-${tone}`}>
+        <div>
+          <p>{data.title}</p>
+          <h1>{line}</h1>
+          {checked && <p>Last checked {formatWhen(checked)}</p>}
         </div>
+      </header>
 
-        {/* Global Banner status */}
-        <div className={`p-5 rounded-xl border mb-10 flex items-start gap-4 sm:items-center ${
-          !hasMonitors
-            ? 'bg-slate-100 border-slate-200 text-slate-600'
-            : anyDown
-            ? 'bg-red-50 border-red-200 text-red-650'
-            : allUp
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-            : 'bg-slate-100 border-slate-200 text-slate-600'
-        }`}>
-          <div className="relative">
-            <div className={`w-4 h-4 rounded-full ${!hasMonitors ? 'bg-slate-400' : anyDown ? 'bg-red-500 pulse-red' : 'bg-emerald-500 pulse-green'}`}></div>
-          </div>
-          <span className="font-bold text-lg">
-            {!hasMonitors ? 'No services configured yet' : anyDown ? 'Outage Detected in some services' : 'All Systems Operational'}
-          </span>
-        </div>
-
-        {/* Active Outage Incidents */}
+      <main className="st-status-body">
         {data.active_incidents.length > 0 && (
-          <div className="glass-card border-red-200 p-6 mb-8">
-            <h2 className="text-red-600 font-bold mb-4 uppercase tracking-wider text-sm">Active Incident Reports</h2>
-            <div className="space-y-4">
+          <section className="st-outages">
+            <h2>Happening now</h2>
+            <ul>
               {data.active_incidents.map((incident) => (
-                <div key={incident.id} className="border-l-2 border-red-500 pl-4 py-1">
-                  <h3 className="font-semibold text-slate-900 text-sm">{incident.monitor_name} downtime</h3>
-                  <p className="text-slate-500 text-xs mt-1 font-mono">Started: {new Date(incident.started_at).toLocaleString()}</p>
-                  {incident.error_message && (
-                    <p className="text-red-650/80 font-mono text-xs mt-1 italic">{incident.error_message}</p>
-                  )}
-                </div>
+                <li key={incident.id}>
+                  <strong>{incident.monitor_name}</strong> has been down for{' '}
+                  {formatSpan((Date.now() - new Date(incident.started_at)) / 1000)}, since {formatWhen(incident.started_at)}.
+                  {incident.error_message && <span className="st-wrap">{plainReason(incident.error_message)}.</span>}
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
         )}
+        {data.monitors.length > 0 && (
+          <section>
+            <h2>Services</h2>
+            <ul>{data.monitors.map((m) => <Service key={m.id} monitor={m} />)}</ul>
+          </section>
+        )}
+      </main>
 
-        {/* Monitors Grid List */}
-        <div className="space-y-6">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Service Status</h2>
-          
-          {data.monitors.map((m) => {
-            return (
-              <div key={m.id} className="glass-card p-4 sm:p-6">
-                {/* Header of service */}
-                <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <h3 className="text-slate-900 font-bold">{m.name}</h3>
-                    <p className="break-anywhere text-slate-400 text-xs font-mono">{m.url}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-slate-500 font-mono text-xs">
-                      SLA 90d: <strong className={getSlaColor(m.sla_90d)}>{m.sla_90d ? `${m.sla_90d}%` : '—'}</strong>
-                    </span>
-                    
-                    {m.is_active === false ? (
-                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                        PAUSED
-                      </span>
-                    ) : m.is_up === true ? (
-                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-600 border border-emerald-200">
-                        Operational
-                      </span>
-                    ) : m.is_up === false ? (
-                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-650 border border-red-200">
-                        Outage
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">
-                        Unknown
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* 90 Days status bar */}
-                <div className="relative">
-                  {/* Hover tooltip for individual daily tile */}
-                  {hoveredTile && hoveredTile.monitorId === m.id && (
-                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 bg-white text-slate-900 text-[10px] py-1 px-2 rounded pointer-events-none shadow-xl border border-slate-200 z-10 font-mono whitespace-nowrap">
-                      {new Date(hoveredTile.date).toLocaleDateString()}: <strong>{hoveredTile.status === 'UP' ? 'Operational' : hoveredTile.status === 'DOWN' ? 'Outage Detected' : 'No Check data'}</strong>
-                    </div>
-                  )}
-
-                  {/* Tile matrix grid */}
-                  <div className="flex items-center justify-between gap-1 overflow-x-auto py-2">
-                    {m.status_history.map((day, idx) => {
-                      let tileColor = 'bg-slate-200 hover:bg-slate-300'
-                      if (day.status === 'UP') tileColor = 'bg-emerald-500 hover:bg-emerald-400'
-                      if (day.status === 'DOWN') tileColor = 'bg-red-500 hover:bg-red-400'
-                      
-                      return (
-                        <div
-                          key={idx}
-                          className={`w-[6px] h-6 rounded-sm cursor-pointer transition-colors ${tileColor}`}
-                          onMouseEnter={() => setHoveredTile({ monitorId: m.id, date: day.date, status: day.status })}
-                          onMouseLeave={() => setHoveredTile(null)}
-                        ></div>
-                      )
-                    })}
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-450 mt-1 font-mono">
-                    <span>90 days ago</span>
-                    <span>Today</span>
-                  </div>
-                </div>
-
-                {/* SSL cert info */}
-                {m.ssl_expiry && (
-                  <div className="mt-4 flex flex-col gap-2 border-t border-slate-200 pt-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                      </svg>
-                      <span>SSL certificate verified</span>
-                    </span>
-                    <span className="break-anywhere font-mono text-[10px] text-slate-400">
-                      Expires in: {Math.max(0, Math.ceil((new Date(m.ssl_expiry) - new Date()) / (1000 * 60 * 60 * 24)))} days ({m.ssl_issuer})
-                    </span>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Footer */}
-      <footer className="text-center py-6 text-slate-500 text-xs border-t border-slate-200 bg-white">
-        Powered by <strong className="text-slate-700">PingBEAT</strong> Uptime Monitors
-      </footer>
+      <footer className="st-status-foot">Checked by <Link to="/">PingBEAT</Link></footer>
     </div>
   )
 }
