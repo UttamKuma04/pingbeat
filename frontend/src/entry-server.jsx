@@ -16,7 +16,7 @@ export const PAGES = [
 ]
 
 // Written out too, but they ask to be kept out of search.
-export const UNLISTED = ['/login', '/register']
+export const UNLISTED = ['/login', '/register', '/unsubscribe']
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 

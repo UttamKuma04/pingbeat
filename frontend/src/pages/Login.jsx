@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import GoogleLoginButton from '../components/GoogleLoginButton'
 import SeoHead from '../components/SeoHead'
 import AuthLayout, { Field } from '../components/site/AuthLayout'
@@ -12,10 +12,11 @@ function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const { state } = useLocation()
 
   function enter(data) {
     saveSession(data)
-    navigate('/dashboard', { replace: true })
+    navigate(state?.from || '/dashboard', { replace: true })
   }
 
   async function handleSubmit(e) {

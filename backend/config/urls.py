@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path, include
 from django.contrib.sitemaps.views import sitemap
@@ -7,6 +8,7 @@ from django.db import connection
 from django.core.cache import cache
 
 from monitoring.sitemaps import sitemaps
+from panel.views import unsubscribe
 
 
 @require_GET
@@ -66,9 +68,13 @@ def robots_txt(request):
 
 urlpatterns = [
     path('healthz', healthz, name='healthz'),
-    path('admin/', admin.site.urls),
     path('api/', include('accounts.urls')),
     path('api/', include('monitoring.urls')),
+    path('api/panel/', include('panel.urls')),
+    path('api/unsubscribe/<str:token>/', unsubscribe, name='unsubscribe'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
     path('robots.txt', robots_txt, name='robots_txt'),
 ]
+
+if settings.DJANGO_ADMIN:
+    urlpatterns.append(path('admin/', admin.site.urls))

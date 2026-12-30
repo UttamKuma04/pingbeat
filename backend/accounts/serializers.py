@@ -48,14 +48,22 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
         email = attrs['email'].strip().lower()
         user = User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).first()
         username = user.get_username() if user else email
-        return super().validate({
+        data = super().validate({
             self.username_field: username,
             'password': attrs['password'],
         })
+        self.context['request']._request.signed_in_as = self.user  # for panel.activity
+        return data
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Serializer for user profile data."""
+    # Only decides whether to show a link. The panel checks for itself.
+    is_admin = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'date_joined')
+        fields = ('id', 'username', 'email', 'date_joined', 'is_admin')
+
+    def get_is_admin(self, user):
+        return hasattr(user, 'panel_admin')

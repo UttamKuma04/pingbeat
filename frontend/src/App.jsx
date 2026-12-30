@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 // Aliased: this app already has an "Analytics" page component (the in-product
 // monitoring dashboard), which is a different thing entirely.
@@ -27,7 +27,11 @@ import TopicPage from './pages/TopicPage'
 import { TOPICS } from './data/topics'
 import NotFoundPage from './pages/NotFoundPage'
 import ProtectedRoute from './components/ProtectedRoute'
+import UnsubscribePage from './pages/UnsubscribePage'
 import CookieNotice from './components/site/CookieNotice'
+
+// Its own file, so visitors never download it.
+const AdminPanel = lazy(() => import('./pages/admin/AdminPanel'))
 
 // A dedicated route element (rather than a value computed once in App) so
 // localStorage is re-read fresh every time "/" is navigated to, reflecting
@@ -52,6 +56,8 @@ export function AppRoutes() {
       <Route path="/cookies" element={<CookiesPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/unsubscribe" element={<UnsubscribePage />} />
+      <Route path="/admin/*" element={<Suspense fallback={null}><AdminPanel /></Suspense>} />
       {Object.keys(TOPICS).map((slug) => <Route key={slug} path={`/${slug}`} element={<TopicPage slug={slug} />} />)}
       <Route path="/" element={<HomeRoute />} />
       <Route

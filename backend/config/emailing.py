@@ -2,7 +2,7 @@ import logging
 
 import requests
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 
 logger = logging.getLogger(__name__)
 
@@ -61,3 +61,33 @@ def send_transactional_email(subject, text_content, recipient_email, recipient_n
         html_message=html_content,
     )
     return f"Email sent to {recipient_email} via Django email backend."
+
+
+def send_campaign_email(subject, text_content, html_content, recipient_email, headers):
+    """Send one email of a campaign, or raise with the reason it didn't go.
+
+    There's no second way to send it if Brevo says no, unlike an alert: the
+    reason has to reach the admin panel, and a campaign can wait.
+    """
+    if not (settings.BREVO_API_KEY and settings.BREVO_SENDER_EMAIL):
+        message = EmailMultiAlternatives(subject, text_content, settings.DEFAULT_FROM_EMAIL, [recipient_email], headers=headers)
+        message.attach_alternative(html_content, 'text/html')
+        message.send()
+        return
+
+    response = requests.post(
+        BREVO_API_URL,
+        json={
+            'sender': {'name': settings.BREVO_SENDER_NAME, 'email': settings.BREVO_SENDER_EMAIL},
+            'to': [{'email': recipient_email}],
+            'subject': subject,
+            'textContent': text_content,
+            'htmlContent': html_content,
+            'headers': headers,
+            'tags': ['campaign'],
+        },
+        headers={'accept': 'application/json', 'api-key': settings.BREVO_API_KEY},
+        timeout=10,
+    )
+    if not response.ok:
+        raise RuntimeError(f'Brevo said {response.status_code}: {response.text[:200]}')

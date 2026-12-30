@@ -185,6 +185,39 @@ git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
+## The admin panel
+
+It lives at `https://www.pingbeat.in/admin`. Getting in takes a normal sign-in
+plus a code from an authenticator app, and only these commands can let someone
+in. Make the account on the website first.
+
+```bash
+cd /opt/pingbeat/src
+# Let someone in. Scan the code it draws with an authenticator app.
+docker compose -f docker-compose.prod.yml exec web python manage.py make_admin you@example.com
+# Lost the phone? Run it again: the old key and any open sessions stop working.
+# Take someone out:
+docker compose -f docker-compose.prod.yml exec web python manage.py make_admin you@example.com --remove
+```
+
+Written queries use their own database login, which can only read and can't see
+the columns that hold passwords and keys:
+
+```bash
+docker compose -f docker-compose.prod.yml exec web python manage.py make_reader
+# Put the line it prints in /opt/pingbeat/.env, then:
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Run `make_reader` again after an update that adds tables or columns, or queries
+can't see them. It keeps the password unless you add `--new-password`.
+
+Changing `SECRET_KEY` stops every authenticator key, and every "stop these
+emails" link already sent. Run `make_admin` again afterwards.
+
+Django's own admin at `/admin/` on the API is off, because it only asks for a
+password. `DJANGO_ADMIN=True` in the `.env` turns it back on.
+
 ## Logs and recovery
 
 ```bash

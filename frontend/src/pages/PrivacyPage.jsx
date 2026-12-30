@@ -6,12 +6,13 @@ import { EMAIL } from './ContactPage'
 
 const UPDATED = '30 December 2026'
 
-// These match the clean-up job in backend/monitoring/tasks.py. Change them together.
+// These match the clean-up jobs in backend/monitoring/tasks.py and backend/panel/tasks.py. Change them together.
 const KEPT = [
   ['Your account', 'Until you ask us to delete it.'],
   ['Monitors, apps, status pages and planned work', 'Until you delete them, or your account goes.'],
   ['Results of checks', '30 days.'],
   ['Outages that have finished', '180 days.'],
+  ['The record of what you do in your account', '180 days.'],
   ['Request timings from your apps', '7 days one by one, then 90 days as totals for each minute.'],
 ]
 
@@ -62,6 +63,7 @@ function PrivacyPage() {
               <p>Your email address and a password. The password is stored scrambled, so we can’t read it. If you sign in with Google, we get your email address from Google and no password.</p>
               <h3>When you use PingBEAT</h3>
               <p>What you type in: the addresses to check, their names and tags, any headers and body to send, and where to send messages. Then what the checks find: when each one ran, the answer, how long it took and why it failed.</p>
+              <p>We also keep a record of what’s done in your account, such as signing in or adding a monitor, with the time and IP address, and when you were last here. The people who run PingBEAT can look at it, along with your email address and what you’ve set up. Our admin pages don’t show passwords, or the headers and body you’ve saved.</p>
               <h3>When you add our library to your own app</h3>
               <p>For each request: the path, the method, the status, how long it took, when it happened and, if there was one, the error message. We don’t ask for your visitors’ names, IP addresses or what they sent. Paths and error messages can contain personal details if your app puts them there, so it’s worth checking yours.</p>
               <h3>When you visit</h3>
@@ -76,6 +78,7 @@ function PrivacyPage() {
             <div>
               <p>To run the checks, send you messages, show your status pages and keep your account safe. That’s what you signed up for, so it’s how we fulfil our agreement with you.</p>
               <p>To fix faults and stop abuse, which we have a legitimate interest in doing.</p>
+              <p>To email you now and then about PingBEAT itself, which we have a legitimate interest in doing. Every one of those has a link that stops them. Alerts about your monitors carry on.</p>
               <p>To see which pages people read, only with your consent. You can take it back at any time on the <Link to="/cookies">cookies page</Link>.</p>
             </div>
           </div>

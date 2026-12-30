@@ -29,7 +29,8 @@ class EmailTokenObtainPairView(TokenObtainPairView):
     throttle_classes = [AuthRateThrottle]
 
 
-def _auth_payload_for_user(user):
+def _auth_payload_for_user(request, user):
+    request._request.signed_in_as = user  # for panel.activity
     refresh = RefreshToken.for_user(user)
     return {
         'user': UserSerializer(user).data,
@@ -57,7 +58,7 @@ def register(request):
     if serializer.is_valid():
         user = serializer.save()
         _queue_registration_confirmation_email(user)
-        return Response(_auth_payload_for_user(user), status=status.HTTP_201_CREATED)
+        return Response(_auth_payload_for_user(request, user), status=status.HTTP_201_CREATED)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -118,7 +119,7 @@ def google_login(request):
     if created:
         _queue_registration_confirmation_email(user)
 
-    return Response(_auth_payload_for_user(user), status=status.HTTP_200_OK)
+    return Response(_auth_payload_for_user(request, user), status=status.HTTP_200_OK)
 
 
 @api_view(['GET'])

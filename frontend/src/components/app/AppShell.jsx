@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { clearApiCache, getIncidents, getMe } from '../../services/api'
+import { lockPanel } from '../../services/panelApi'
 import { rowsOf } from '../../utils/response'
 import GlobalSearch from '../GlobalSearch'
 import '../../app.css'
@@ -38,6 +39,7 @@ function Brand() {
 
 function AppShell({ children }) {
   const [email, setEmail] = useState('')
+  const [isAdmin, setIsAdmin] = useState(false)
   const [openIncidents, setOpenIncidents] = useState(0)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -46,7 +48,10 @@ function AppShell({ children }) {
   const navigate = useNavigate()
 
   useEffect(() => {
-    getMe().then((res) => setEmail(res.data.email || res.data.username || '')).catch(() => {})
+    getMe().then((res) => {
+      setEmail(res.data.email || res.data.username || '')
+      setIsAdmin(Boolean(res.data.is_admin))
+    }).catch(() => {})
   }, [])
 
   // The shell outlives the page inside it, so moving between pages has to
@@ -77,6 +82,7 @@ function AppShell({ children }) {
   }
 
   function signOut() {
+    lockPanel()
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
     clearApiCache()
@@ -126,6 +132,12 @@ function AppShell({ children }) {
 
         <div className="ap-side-foot">
           <p title={email}>{email || 'Signed in'}</p>
+          {isAdmin && (
+            <Link to="/admin" title={collapsed ? 'Admin panel' : undefined}>
+              <Icon d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />
+              <span className="ap-word">Admin panel</span>
+            </Link>
+          )}
           <button type="button" onClick={signOut} title={collapsed ? 'Sign out' : undefined}>
             <Icon d="M14 4h6v16h-6M3 12h12M11 8l4 4-4 4" />
             <span className="ap-word">Sign out</span>

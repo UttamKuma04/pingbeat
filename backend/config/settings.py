@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     # Local apps
     'accounts',
     'monitoring',
+    'panel',
 ]
 
 MIDDLEWARE = [
@@ -56,6 +57,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'panel.activity.ActivityMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -284,6 +286,17 @@ BREVO_API_KEY = os.environ.get('BREVO_API_KEY')
 BREVO_SENDER_EMAIL = os.environ.get('BREVO_SENDER_EMAIL')
 BREVO_SENDER_NAME = os.environ.get('BREVO_SENDER_NAME', 'Pingbeat')
 
+# The admin panel (backend/panel). Django's own admin only asks for a password
+# and can change anything, so it stays off unless someone turns it on.
+DJANGO_ADMIN = os.environ.get('DJANGO_ADMIN', str(DEBUG)).lower() in ('true', '1', 'yes')
+# A login that can only read. `manage.py make_reader` prints this line.
+PANEL_READER_DATABASE_URL = os.environ.get('PANEL_READER_DATABASE_URL', '')
+# Campaign emails in any 24 hours. Keep it well under what the Brevo plan
+# allows in a day: alerts about outages come out of the same allowance.
+CAMPAIGN_DAILY_LIMIT = int(os.environ.get('CAMPAIGN_DAILY_LIMIT', '150'))
+SITE_URL = os.environ.get('SITE_URL', 'https://www.pingbeat.in').rstrip('/')
+PUBLIC_API_URL = os.environ.get('PUBLIC_API_URL', 'https://api.pingbeat.in/api').rstrip('/')
+
 
 # PingBEAT self-APM SDK integration. The middleware is loaded but remains a no-op
 # until an API key is provided through the environment.
@@ -304,7 +317,7 @@ PINGBEAT_APM_EXCLUDED_PATHS = tuple(
     path.strip()
     for path in os.environ.get(
         'PINGBEAT_APM_EXCLUDED_PATHS',
-        '/api/apm/ingest/,/admin/,/static/',
+        '/api/apm/ingest/,/api/panel/,/admin/,/static/',
     ).split(',')
     if path.strip()
 )
