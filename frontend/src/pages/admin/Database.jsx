@@ -1,9 +1,9 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Select from '../../components/app/Select'
 import { Loading, Note } from '../../components/app/ui'
 import panel from '../../services/panelApi'
 import { errorText } from '../../utils/response'
-import { Pager, Rows, Search, usePanel, useSettled } from './shared'
+import { DeletePanel, Pager, Rows, Search, usePanel, useSettled } from './shared'
 
 function show(value) {
   if (value === null) return <span className="ap-soft">empty</span>
@@ -16,12 +16,23 @@ function Results({ data, empty }) {
   return <Rows empty={empty} rows={data.rows} columns={data.columns.map((name, i) => [name, (row) => show(row[i])])} />
 }
 
-function Browse({ tables }) {
+function Browse({ tables, onChange }) {
   const [table, setTable] = useState('auth_user')
   const [typed, setTyped] = useState('')
   const [page, setPage] = useState(1)
   const q = useSettled(typed)
-  const { data, error } = usePanel(`/tables/${table}/`, { q, page })
+  const { data, error, reload } = usePanel(`/tables/${table}/`, { q, page })
+  const [picked, setPicked] = useState([])
+  const [asking, setAsking] = useState(null) // the rows the open question is about
+  const [done, setDone] = useState('')
+
+  // What's ticked has to be on screen, so it never outlives the page it's on.
+  useEffect(() => { setPicked([]) }, [data])
+  useEffect(() => { setDone('') }, [table, q, page])
+
+  const keys = data?.keys
+  const chosen = `${picked.length} ${picked.length === 1 ? 'row' : 'rows'}`
+  const toggle = (key) => setPicked((now) => (now.includes(key) ? now.filter((item) => item !== key) : [...now, key]))
 
   return (
     <section className="ap-section">
@@ -35,10 +46,36 @@ function Browse({ tables }) {
       <Note bad>{error}</Note>
       {!data ? !error && <Loading /> : (
         <>
-          <Results data={data} empty={q ? 'Nothing matches that' : 'This table is empty'} />
+          {done && <Note>{done}</Note>}
+          {keys?.length > 0 && (
+            <div className="ap-filters" style={{ marginTop: 20 }}>
+              <label className="ap-tick">
+                <input type="checkbox" checked={picked.length === keys.length} onChange={() => setPicked(picked.length === keys.length ? [] : keys)} />
+                Select this page
+              </label>
+              <button type="button" className="ap-btn" disabled={picked.length === 0} onClick={() => { setDone(''); setAsking({ ids: picked, what: chosen }) }}>
+                {picked.length ? `Delete ${chosen}` : 'Delete'}
+              </button>
+            </div>
+          )}
+          <Rows
+            empty={q ? 'Nothing matches that' : 'This table is empty'}
+            rows={data.rows.map((cells, i) => ({ id: keys?.[i], cells }))}
+            columns={[
+              ...(keys ? [['', (row) => <input type="checkbox" checked={picked.includes(row.id)} onChange={() => toggle(row.id)} aria-label={`Select row ${row.id}`} />]] : []),
+              ...data.columns.map((name, i) => [name, (row) => show(row.cells[i])]),
+            ]}
+          />
+          {!keys && <p className="ap-soft ap-small" style={{ marginTop: '0.9rem' }}>PingBEAT needs this table to run, so its rows can’t be deleted here.</p>}
           <Pager page={page} more={data.more} onPage={setPage} />
           {data.hidden.length > 0 && <p className="ap-soft ap-small" style={{ marginTop: '0.9rem' }}>Hidden, because they hold secrets: {data.hidden.join(', ')}.</p>}
         </>
+      )}
+      {asking && (
+        <DeletePanel
+          table={table} ids={asking.ids} what={asking.what} onClose={() => setAsking(null)}
+          onDone={() => { setAsking(null); setDone(`Deleted ${asking.what}.`); reload(); onChange() }}
+        />
       )}
     </section>
   )
@@ -94,12 +131,12 @@ function Query({ ready, tables }) {
 }
 
 function Database() {
-  const { data, error } = usePanel('/tables/')
+  const { data, error, reload } = usePanel('/tables/')
   return (
     <>
-      <div className="ap-head"><div><h1>Database</h1><p>For looking, not changing. Passwords, keys and the like stay hidden.</p></div></div>
+      <div className="ap-head"><div><h1>Database</h1><p>Look through any table and delete what shouldn’t be there. Passwords, keys and the like stay hidden.</p></div></div>
       <Note bad>{error}</Note>
-      {!data ? !error && <Loading /> : <><Browse tables={data.tables} /><Query ready={data.queries} tables={data.tables} /></>}
+      {!data ? !error && <Loading /> : <><Browse tables={data.tables} onChange={reload} /><Query ready={data.queries} tables={data.tables} /></>}
     </>
   )
 }

@@ -17,5 +17,6 @@ urlpatterns = [
     re_path(r'^campaigns/(?P<pk>\d{1,9})/(?P<action>test|send|stop|resume)/$', views.campaign_action),
     path('tables/', views.table_list),
     path('tables/<slug:table>/', views.table_rows),
+    path('tables/<slug:table>/delete/', views.table_delete),
     path('query/', views.query),
 ]

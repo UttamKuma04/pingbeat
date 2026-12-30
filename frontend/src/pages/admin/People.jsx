@@ -1,10 +1,10 @@
 import React, { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import Select from '../../components/app/Select'
 import { Facts, Figures, Loading, Note } from '../../components/app/ui'
 import { formatSpan } from '../../utils/duration'
 import { formatWhen } from '../../utils/when'
-import { ACTIVITY, OWN_ACTIVITY, Pager, Rows, Search, usePanel, useSettled } from './shared'
+import { ACTIVITY, DeletePanel, OWN_ACTIVITY, Pager, Rows, Search, usePanel, useSettled } from './shared'
 
 const day = (value) => new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
 const seen = (value) => (value ? formatWhen(value) : 'Not since we started noting it')
@@ -88,6 +88,8 @@ export function UserPage() {
   const { id } = useParams()
   const [page, setPage] = useState(1)
   const { data, error } = usePanel(`/users/${id}/`, { page })
+  const [deleting, setDeleting] = useState(false)
+  const navigate = useNavigate()
   if (!data) return error ? <Note bad>{error}</Note> : <Loading />
   return (
     <>
@@ -124,6 +126,17 @@ export function UserPage() {
         <Rows empty="Nothing noted yet" rows={data.activity.rows} columns={OWN_ACTIVITY} />
         <Pager page={data.activity.page} more={data.activity.page < data.activity.pages} onPage={setPage} />
       </section>
+      <section className="ap-section">
+        <h2>Delete this user</h2>
+        <p>Their account and everything in it goes, for good. Do this when someone asks to be deleted.</p>
+        <button type="button" className="ap-btn is-plain" style={{ marginTop: 16 }} onClick={() => setDeleting(true)}>Delete this user</button>
+      </section>
+      {deleting && (
+        <DeletePanel
+          table="auth_user" ids={[data.id]} what={data.email} onClose={() => setDeleting(false)}
+          onDone={() => navigate('/admin/users', { replace: true })}
+        />
+      )}
     </>
   )
 }

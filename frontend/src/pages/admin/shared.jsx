@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Empty, Panel } from '../../components/app/ui'
+import { Empty, Loading, Note, Panel } from '../../components/app/ui'
 import panel from '../../services/panelApi'
 import { errorText } from '../../utils/response'
 import { formatWhen } from '../../utils/when'
@@ -110,6 +110,50 @@ export function CodePanel({ title, children, action, onSend, onClose }) {
         </div>
       </form>
     </Panel>
+  )
+}
+
+const NAMES = {
+  auth_user: ['user', 'users'], monitoring_monitor: ['monitor', 'monitors'], monitoring_monitorlog: ['check result', 'check results'],
+  monitoring_incident: ['outage', 'outages'], monitoring_statuspage: ['status page', 'status pages'],
+  monitoring_maintenancewindow: ['planned work', 'planned works'], monitoring_application: ['app', 'apps'],
+  monitoring_apimetric: ['request timing', 'request timings'], monitoring_apimetricsummary: ['request total', 'request totals'],
+  panel_activity: ['activity entry', 'activity entries'], panel_campaign: ['campaign', 'campaigns'],
+  panel_delivery: ['campaign delivery', 'campaign deliveries'], panel_contact: ['last visit record', 'last visit records'],
+}
+
+// Says what would go with the chosen rows, then asks for a code. `what` is how to name them: "3 rows".
+export function DeletePanel({ table, ids, what: chosen, onDone, onClose }) {
+  const [going, setGoing] = useState(null)
+  const [error, setError] = useState('')
+  const address = `/tables/${table}/delete/`
+  const asked = JSON.stringify(ids)
+
+  useEffect(() => {
+    panel.post(address, { ids: JSON.parse(asked) })
+      .then((res) => setGoing(res.data.going))
+      .catch((err) => setError(errorText(err, 'That didn’t work. Try again.')))
+  }, [address, asked])
+
+  const title = `Delete ${chosen}?`
+  if (!going) {
+    return (
+      <Panel title={title} onClose={onClose}>
+        <h2>{title}</h2>
+        {error ? <Note bad>{error}</Note> : <Loading>Seeing what belongs to it</Loading>}
+        <button type="button" className="ap-link" onClick={onClose}>Close</button>
+      </Panel>
+    )
+  }
+
+  const others = Object.entries(going)
+    .map(([name, count]) => [NAMES[name] || [`row in ${name}`, `rows in ${name}`], name === table ? count - ids.length : count])
+    .filter(([, count]) => count > 0)
+    .map(([name, count]) => `${count.toLocaleString()} ${name[count === 1 ? 0 : 1]}`)
+  return (
+    <CodePanel title={title} action="Delete for good" onClose={onClose} onSend={async (code) => { await panel.post(address, { ids, code }); onDone() }}>
+      This can’t be undone. {others.length > 0 ? `These go too: ${others.join(', ')}.` : 'Nothing else goes with it.'}
+    </CodePanel>
   )
 }
 

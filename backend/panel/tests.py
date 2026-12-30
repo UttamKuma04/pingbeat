@@ -8,15 +8,15 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import connection
+from django.db import OperationalError, connection
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from monitoring.models import Application, Monitor, StatusPage
+from monitoring.models import Application, Incident, Monitor, MonitorLog, StatusPage
 
-from . import campaigns, database, unused
+from . import campaigns, database, deleting, unused
 from .codes import STEP_SECONDS, code_at, key_for
 from .models import Activity, Admin, AdminSession, Campaign, Contact, Delivery
 
@@ -62,7 +62,7 @@ class AccessTests(PanelCase, TestCase):
         ('post', 'users/unused/'), ('get', 'activity/'),
         ('get', 'campaigns/'), ('post', 'campaigns/'), ('get', 'campaigns/1/'), ('delete', 'campaigns/1/'),
         ('post', 'campaigns/1/send/'), ('post', 'campaigns/1/test/'), ('get', 'tables/'),
-        ('get', 'tables/auth_user/'), ('post', 'query/'),
+        ('get', 'tables/auth_user/'), ('post', 'tables/auth_user/delete/'), ('post', 'query/'),
     ]
 
     def test_codes_match_the_standard(self):
@@ -236,6 +236,75 @@ class UnusedTests(PanelCase, TestCase):
             emails = {user.email for user in campaigns.people(audience)}
             self.assertFalse(emails & {'bot@example.com', 'silent@example.com', 'new@example.com'}, audience)
         self.assertLessEqual({'back@example.com', 'google@example.com', 'both@example.com'}, {user.email for user in campaigns.people('no_monitors')})
+
+
+@LOCAL
+class DeletingTests(PanelCase, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.shop = Monitor.objects.create(user=self.ann, name='Shop', url='https://a.example')
+        for _ in range(3):
+            MonitorLog.objects.create(monitor=self.shop, is_up=True)
+        Incident.objects.create(monitor=self.shop)
+        StatusPage.objects.create(user=self.ann, title='a', slug='a').monitors.add(self.shop)
+        Activity.objects.create(user=self.ann, what='Signed in')
+        self.theirs = Monitor.objects.create(user=self.boss, name='Mine', url='https://b.example')
+        self.client = self.inside()
+
+    def ask(self, table, ids, **more):
+        return self.client.post(f'/api/panel/tables/{table}/delete/', {'ids': ids, **more}, format='json')
+
+    def test_deleting_a_user(self):
+        going = self.ask('auth_user', [self.ann.pk])
+        self.assertEqual(going.data['going'], {
+            'auth_user': 1, 'monitoring_monitor': 1, 'monitoring_monitorlog': 3, 'monitoring_incident': 1,
+            'monitoring_statuspage': 1, 'monitoring_statuspage_monitors': 1, 'panel_activity': 1,
+        })
+        self.assertEqual(self.ask('auth_user', [self.ann.pk], code='nope').status_code, 400)
+        self.assertTrue(User.objects.filter(pk=self.ann.pk).exists())
+        self.assertEqual(self.ask('auth_user', [self.ann.pk], code=self.fresh_code()).data, {'deleted': 1})
+        self.assertEqual(list(User.objects.all()), [self.boss])
+        self.assertEqual((list(Monitor.objects.all()), MonitorLog.objects.count(), StatusPage.objects.count()), ([self.theirs], 0, 0))
+        log = Activity.objects.get(what='Deleted a user')
+        self.assertIn(f'numbers {self.ann.pk}.', log.detail)
+        self.assertNotIn('ann@', log.detail)
+        self.assertEqual(self.ask('auth_user', [self.ann.pk]).data['detail'], 'Those rows have already gone.')
+
+    def test_deleting_rows(self):
+        browsed = self.client.get('/api/panel/tables/monitoring_monitorlog/').data
+        self.assertEqual(len(browsed['keys']), 3)
+        self.assertEqual(self.ask('monitoring_monitorlog', browsed['keys'][:2], code=self.fresh_code()).data, {'deleted': 2})
+        self.assertEqual(list(MonitorLog.objects.values_list('pk', flat=True)), browsed['keys'][2:])
+        self.assertTrue(Monitor.objects.filter(pk=self.shop.pk).exists())
+
+    def test_what_cant_be_deleted(self):
+        log = Activity.objects.filter(by_admin=True).first()
+        for table, ids in (
+            ('auth_user', [self.boss.pk]), ('auth_user', [self.ann.pk, self.boss.pk]), ('panel_admin', [self.admin.pk]),
+            ('panel_activity', [log.pk]), ('django_celery_beat_periodictask', [1]), ('django_content_type', [1]),
+            ('auth_permission', [1]), ('django_session', ['a']),
+        ):
+            reply = self.ask(table, ids, code=self.fresh_code())
+            self.assertEqual(reply.status_code, 400, table)
+        self.assertEqual(User.objects.count(), 2)
+        self.assertTrue(Activity.objects.filter(pk=log.pk).exists())
+        self.assertIsNone(self.client.get('/api/panel/tables/django_celery_beat_periodictask/').data['keys'])
+
+    def test_odd_requests(self):
+        for ids in (None, [], 'all', [None], [True], ['x'], [2**70], [[1]], list(range(51))):
+            self.assertEqual(self.ask('auth_user', ids, code=self.fresh_code()).status_code, 400, ids)
+        self.assertEqual(self.ask('pg_shadow', [1]).status_code, 404)
+
+    def test_every_table_can_be_asked_about(self):
+        for name, model in database.tables().items():
+            for row in model._base_manager.all()[:1]:
+                self.assertIn(self.ask(name, [row.pk]).status_code, (200, 400), name)
+
+    def test_too_slow_deletes_nothing(self):
+        with mock.patch('panel.deleting.Collector.delete', side_effect=OperationalError):
+            self.assertIn('nothing was deleted', self.ask('auth_user', [self.ann.pk], code=self.fresh_code()).data['detail'])
+        self.assertTrue(User.objects.filter(pk=self.ann.pk).exists())
+        self.assertFalse(Activity.objects.filter(what='Deleted a user').exists())
 
 
 @LOCAL

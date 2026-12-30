@@ -1,4 +1,4 @@
-"""Looking at the database from the panel. Nothing here can change it.
+"""Looking at the database from the panel. Nothing here can change it; that's deleting.py.
 
 Two ways in. Browsing goes through Django and leaves out the columns that hold
 secrets. Written queries go through a separate database login that has only
@@ -13,6 +13,8 @@ import psycopg2
 from django.apps import apps
 from django.conf import settings
 from django.db import connection, models, transaction
+
+from .deleting import is_system
 
 PAGE = 50
 MAX_ROWS = 500
@@ -106,11 +108,13 @@ def browse(model, search='', page=1):
     with transaction.atomic():
         with connection.cursor() as cursor:
             cursor.execute(TIMEOUT)
-        found = list(rows.values_list(*names)[start:start + PAGE + 1])
+        found = list(rows.values_list('pk', *names)[start:start + PAGE + 1])
     return {
         'columns': [field.column for field in shown],
+        # What to call each row when deleting it, if this table allows that.
+        'keys': None if is_system(model) else [row[0] for row in found[:PAGE]],
         'hidden': hidden,
-        'rows': [[cell(value) for value in row] for row in found[:PAGE]],
+        'rows': [[cell(value) for value in row[1:]] for row in found[:PAGE]],
         'more': len(found) > PAGE,
     }
 

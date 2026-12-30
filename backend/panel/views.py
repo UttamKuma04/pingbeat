@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from monitoring.models import Application, Incident, Monitor, StatusPage
 
-from . import campaigns, database, unused
+from . import campaigns, database, deleting, unused
 from .access import IDLE, HasPanelSession, PanelAuthentication, start_session
 from .activity import ip_of
 from .codes import check_code
@@ -296,6 +296,36 @@ def table_rows(request, table):
         return Response(database.browse(model, search, page))
     except OperationalError:
         return wrong('That took longer than 8 seconds, so it was stopped. Try a narrower search.')
+
+
+@panel_view('POST')
+def table_delete(request, table):
+    """Without a code, says what would go. With one, deletes it."""
+    model = database.tables().get(table)
+    if not model:
+        return wrong('There’s no such table.', status.HTTP_404_NOT_FOUND)
+    ids = request.data.get('ids')
+    if not isinstance(ids, list) or not 0 < len(ids) <= deleting.AT_ONCE or not all(type(pk) in (int, str) for pk in ids):
+        return wrong(f'Choose between 1 and {deleting.AT_ONCE} rows.')
+    try:
+        going = deleting.look(model, ids)
+        if 'code' not in request.data:
+            return Response({'going': going})
+        problem = check_code(request.auth.admin, request.data.get('code'))
+        if problem:
+            audit(request, 'Failed to delete rows', f'{table}: {problem}')
+            return wrong(problem)
+        with transaction.atomic():
+            gone, counts = deleting.delete(model, ids)
+            # Numbers, not what was in them: what's deleted shouldn't live on in the log.
+            audit(
+                request, 'Deleted a user' if model is User and len(gone) == 1 else 'Deleted rows',
+                f'{table}, numbers {", ".join(map(str, gone))}. Went with everything of theirs: '
+                + ', '.join(f'{count} {label}' for label, count in counts.items()),
+            )
+    except deleting.CantDelete as reason:
+        return wrong(str(reason))
+    return Response({'deleted': len(gone)})
 
 
 @panel_view('POST')
