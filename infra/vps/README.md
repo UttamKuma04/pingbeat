@@ -179,10 +179,31 @@ bogus credential. A timeout means DNS or the host is still wrong.
 
 ## Updating
 
+Push to `main`. `.github/workflows/backend.yml` tests every backend change and,
+if it passes, deploys it. Watch it under the repository's Actions tab, or with
+`gh run watch`. To deploy again without a change, press "Run workflow" there or
+run `gh workflow run backend.yml`.
+
+GitHub holds no keys. It signs in to AWS as the `pingbeat-github-deploy` role,
+which only this repository's `main` branch can use, and which can only run the
+`pingbeat-deploy` command on this server. That command fetches the commit and
+runs `deploy/deploy.sh`, which builds it, starts it and waits for it to be
+healthy. If it isn't, the last version (`pingbeat-backend:previous`) is put back
+and the run fails. Database changes aren't undone, so make them in a way the last
+version can live with.
+
+`/opt/pingbeat/.env` and `/opt/pingbeat/Caddyfile` aren't part of this. Change
+those on the server, then run `docker compose -f docker-compose.prod.yml up -d`
+(or `restart caddy`).
+
+`deploy/setup.sh` made the AWS side. Run it again after changing
+`deploy/ssm-document.json`. If the server is ever replaced, change its id in
+`setup.sh` and `backend.yml` first.
+
+By hand, if GitHub is down:
+
 ```bash
-cd /opt/pingbeat/src
-git pull
-docker compose -f docker-compose.prod.yml up -d --build
+cd /opt/pingbeat/src && git pull && sudo bash infra/vps/deploy/deploy.sh
 ```
 
 ## The admin panel

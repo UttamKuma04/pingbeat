@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Deploys one commit of PingBEAT's main branch. GitHub Actions may run this and nothing else.",
+  "parameters": {
+    "commit": {
+      "type": "String",
+      "description": "The commit to deploy",
+      "allowedPattern": "^[0-9a-f]{40}$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "deploy",
+      "inputs": {
+        "timeoutSeconds": "1500",
+        "runCommand": [
+          "#!/bin/bash",
+          "set -euo pipefail",
+          "exec 9>/var/lock/pingbeat-deploy",
+          "flock -w 1200 9 || { echo 'Another deploy is still running.'; exit 1; }",
+          "code() { sudo -u ubuntu -H git -C /opt/pingbeat/src \"$@\"; }",
+          "code fetch -q origin main",
+          "code merge-base --is-ancestor {{ commit }} origin/main || { echo 'That commit is not on main.'; exit 1; }",
+          "if [ \"$(code rev-parse HEAD)\" != {{ commit }} ] && code merge-base --is-ancestor {{ commit }} HEAD; then echo 'Something newer is already there.'; exit 0; fi",
+          "code merge -q --ff-only {{ commit }}",
+          "bash /opt/pingbeat/src/infra/vps/deploy/deploy.sh"
+        ]
+      }
+    }
+  ]
+}
